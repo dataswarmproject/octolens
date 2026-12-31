@@ -2,6 +2,12 @@
 
 All notable user-facing changes to OctoLens are documented here.
 
+## RepoKin 2.0.0 store package
+
+- Renamed OctoLens to RepoKin throughout the extension and refreshed the store listing and artwork.
+- RepoKin accepts both version 1 and version 2 OctoLens backups. Export from the old installation before switching profiles or installing a separate store copy.
+- The original OctoLens v2.0.0 release and tag remain available.
+
 ## [2.0.0] - 2026-12-31
 
 - Restyled the GitHub strip and popup and replaced the logo with a monochrome lens.

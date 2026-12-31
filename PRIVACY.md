@@ -1,48 +1,49 @@
-# OctoLens Privacy Policy
+# RepoKin Privacy Policy
 
 **Effective date** December 31, 2026
 
-**Applies to:** OctoLens — Similar Repos for GitHub
+**Applies to:** RepoKin — Discover & Compare GitHub Repos
 
-OctoLens is a local-first browser extension maintained by
+RepoKin (formerly OctoLens) is a local-first browser extension maintained by
 [DataSwarm Project](https://github.com/dataswarmproject). It helps people
 discover, compare, save, and revisit public GitHub repositories while browsing
 GitHub.
 
 ## The short version
 
-- OctoLens has no developer-operated server, account system, analytics, ads, or
+- RepoKin has no developer-operated server, account system, analytics, ads, or
   tracking SDK.
 - Your bookmarks, recently viewed GitHub repositories, notes, preferences,
   settings, API cache, and optional GitHub token are stored locally in your
   browser profile.
-- OctoLens sends repository identifiers and search queries directly to the
+- RepoKin sends repository identifiers and search queries directly to the
   GitHub API to provide its features. If you add a GitHub token, it is sent only
   to `https://api.github.com` as an authorization credential.
-- OctoLens does not sell user data or use it for advertising, creditworthiness,
+- RepoKin does not sell user data or use it for advertising, creditworthiness,
   lending, or unrelated purposes.
 
-## Data OctoLens handles
+## Data RepoKin handles
 
 ### GitHub browsing context
 
-When you open a public GitHub repository page, OctoLens reads the repository
+When you open a public GitHub repository page, RepoKin reads the repository
 owner and name from the page URL. It uses that identifier to fetch repository
 metadata and recommendations and records it in the local **Recent** list. You
 can clear this list at any time from the popup.
 
-OctoLens also reads GitHub repository links that are already visible on a page
+RepoKin also reads GitHub repository links that are already visible on a page
 when you request or trigger a repository hovercard. It does not read page form
 entries, passwords, cookies, private messages, or unrelated browsing activity.
 
 ### User-provided and preference data
 
-OctoLens stores the following in `chrome.storage.local`:
+RepoKin stores the following in `chrome.storage.local`:
 
 - Bookmarked repository identifiers and public metadata
 - Private notes that you write about repositories
 - Recently viewed repository identifiers and public metadata
 - Likes, hides, clicks, topic/language/author preferences, and feature settings
+- Collections, selected quotes, annotation paths, watch targets, changes, comparison sessions and weights
 - Cached public GitHub API responses
 - An optional GitHub personal access token, if you choose to provide one
 
@@ -52,14 +53,14 @@ cache. Exported files are saved only where you choose on your device.
 
 ### Data sent to GitHub
 
-OctoLens sends the current public repository identifier and user-entered public
+RepoKin sends the current public repository identifier and user-entered public
 repository search queries directly to `https://api.github.com`. GitHub returns
 public repository metadata used for recommendations, search results, statistics,
 and hovercards.
 
-If you provide an optional GitHub token, OctoLens sends it only to GitHub in the
+If you provide an optional GitHub token, RepoKin sends it only to GitHub in the
 HTTPS `Authorization` header. The token is used to authenticate direct GitHub API
-requests and increase the applicable API rate limit. OctoLens does not send the
+requests and increase the applicable API rate limit. RepoKin does not send the
 token to DataSwarm Project or any other service.
 
 GitHub processes these requests under its own
@@ -78,23 +79,29 @@ Annotations, file paths, quotes, collections and saved sessions are included
 in version 2 backups. Library exports may contain private notes. Review files
 before sharing them.
 
-Connecting to Ollama requests optional loopback access. OctoLens contacts
+Connecting to Ollama requests optional loopback access. RepoKin contacts
 http://127.0.0.1:11434 for model lists, chat and embeddings. It sends questions
 and selected public project evidence, including short README excerpts, or
-search terms and public project metadata to this local service. OctoLens
+search terms and public project metadata to this local service. RepoKin
 does not attach notes, quotes, tokens or cookies. Use a trusted offline
 server and avoid entering secrets. This service has its own settings and
 logging. Disconnect revokes loopback access.
 
+## Limited use
+
+RepoKin uses information received from GitHub only to provide and improve
+the repository research features you use. It does not use your information
+for advertising, lend or sell it, or send it to the publisher for human review.
+
 ## Sharing and sale
 
-OctoLens does not sell, rent, trade, or share user data with DataSwarm Project,
+RepoKin does not sell, rent, trade, or share user data with DataSwarm Project,
 advertisers, data brokers, or other third parties. The extension contacts GitHub, an optional local service and links you deliberately open.
 
 ## Retention and deletion
 
 Local data remains in the browser profile until you clear it, remove it through
-OctoLens controls, clear the extension's storage, or uninstall the extension.
+RepoKin controls, clear the extension's storage, or uninstall the extension.
 Reports may be shown as snapshots beyond the freshness period. Clearing the API cache removes cached reports. Derived graph evidence, observations and saved research remain separate.
 
 You can:
@@ -104,7 +111,7 @@ You can:
 - Reset personalization and unhide repositories in **Settings**
 - Clear cached GitHub API responses in **Settings**
 - Remove the optional GitHub token by clearing the token field and saving
-- Remove all extension data by uninstalling OctoLens or clearing its site data
+- Remove all extension data by uninstalling RepoKin or clearing its site data
 
 ## Security
 
@@ -113,23 +120,23 @@ alarms permissions, access to https://api.github.com/* and a content script on
 https://github.com/*. Optional loopback access supports local inference
 over HTTP. The extension bundles all executable code.
 
-The optional token is stored by Chrome in the local extension storage area. It
+The optional token is stored by your browser in the local extension storage area. It
 is not included in exports. Device and browser-profile security still matter;
 use a fine-grained token with the least privilege required for public repository
 access and revoke it in GitHub if you believe it has been exposed.
 
 ## Children
 
-OctoLens is a developer utility and is not directed to children under 13. It
+RepoKin is a developer utility and is not directed to children under 13. It
 does not knowingly collect children's personal information.
 
 ## Changes to this policy
 
-Material changes to OctoLens data practices will be disclosed in the extension
+Material changes to RepoKin data practices will be disclosed in the extension
 interface and store listing before the changed handling begins. This document's
 effective date will also be updated.
 
 ## Contact
 
 For privacy questions or requests, open an issue in the
-[OctoLens issue tracker](https://github.com/dataswarmproject/octolens/issues).
+[RepoKin issue tracker](https://github.com/dataswarmproject/octolens/issues).

@@ -1,132 +1,88 @@
-# OctoLens Chrome Web Store Listing
+# RepoKin 2.0.0 · Chrome Web Store and Microsoft Edge Add-ons
 
-This file is the source of truth for the public listing and Privacy practices
-forms for OctoLens 1.2.2.
+**RepoKin — Discover & Compare GitHub Repos**
 
-## Product details
+Find related GitHub repositories, compare maintenance and dependencies, save private notes, and track project changes.
 
-**Name:** OctoLens — Similar Repos for GitHub
+- English · Developer Tools · Free · Public
+- [Project](https://github.com/dataswarmproject/octolens)
+- [Support](https://github.com/dataswarmproject/octolens/issues)
+- [Privacy policy](https://github.com/dataswarmproject/octolens/blob/main/PRIVACY.md)
+- Search terms for Edge include GitHub, repository comparison, dependencies, project health and repository search.
 
-**Summary:** Discover similar GitHub repositories, preview project signals, and
-keep a private local library without leaving GitHub.
+## Store description
 
-**Category:** Developer Tools
+RepoKin helps you choose a GitHub repository for your next project. Open a repository to see related projects, inspect the evidence behind each match, and compare a shortlist without juggling tabs.
 
-**Language:** English
+FIND ALTERNATIVES
+Choose from 11 ranking modes, including Hidden gems, Rising, Lightweight and Self-hosted. Filter by language, open Match details to understand a suggestion, or hide results that don’t fit. Preview repository links and copy clone commands directly on GitHub.
 
-**Single purpose:** Help people discover, compare, save, and revisit public
-GitHub repositories while browsing GitHub.
+CHECK PROJECT HEALTH
+Choose Research, then Analyze. Inspect recent activity, contributor concentration, issue closure, release cadence and documentation. Reports show which evidence is available. Scores are estimates from public samples and can change over time.
 
-## Detailed description
+COMPARE UP TO SIX PROJECTS
+Choose the criteria that matter to you. RepoKin scores only criteria available for every selected project. See whether changing the weights changes the leader, save the comparison for later, or export a report as Markdown, CSV or JSON.
 
-See beyond the repository.
+EXPLORE THE CODEBASE
+Search the file tree, browse README headings, inspect dependencies and find installation commands. See how projects connect through shared topics, packages and contributors.
 
-OctoLens adds a focused discovery layer directly to GitHub. Open a public
-repository and immediately explore relevant alternatives, compare useful
-project signals, preview repository links, and save what matters—all without an
-OctoLens account or tracking backend.
+KEEP A RESEARCH LIBRARY
+Save projects to collections, attach notes to selected text, and track changes to watched repositories. Press Alt+Shift+K on a repository page for commands. Use Alt+Shift+O to collapse the recommendations.
 
-DISCOVER RELEVANT ALTERNATIVES
+PRIVACY AND OPTIONAL FEATURES
+RepoKin stores your library and preferences in your browser profile. It requests repository data and searches directly from GitHub. Public research works without signing in. An optional GitHub token increases the API allowance. One analysis can use up to 13 requests.
 
-• Find related public repositories using topics, language, and repository context.
-• Understand why a recommendation appears through shared-topic signals.
-• Shape results with likes, hides, clicks, bookmarks, and “More of…” choices.
+Local AI is optional. If you enable it, RepoKin sends your question and public project evidence or your query and public project metadata to your local Ollama server. You supply the model. RepoKin has no analytics service, advertising or developer-operated backend.
 
-EVALUATE WITHOUT TAB OVERLOAD
+RepoKin was previously called OctoLens. You can import your OctoLens backup from Settings. This is an independent open-source extension and is not affiliated with GitHub.
 
-• Preview repository descriptions, stars, language, license, and recent activity.
-• See age, last push, size, open issues and pull requests, and archive status.
-• Copy HTTPS, SSH, or GitHub CLI clone commands.
-• Open projects in github.dev, vscode.dev, StackBlitz, or CodeSandbox.
+## Single purpose
 
-KEEP A PRIVATE LOCAL WORKSPACE
+Help users evaluate public GitHub repositories by finding related projects, comparing evidence and organizing their research.
 
-• Bookmark repositories and attach private notes.
-• Revisit your local recent-repository history.
-• Export or import your local library without including your GitHub token or API cache.
-• Enable or disable major features from Settings.
+## Permissions and remote code
 
-LOCAL-FIRST BY DESIGN
+### storage
 
-OctoLens stores bookmarks, recent repositories, notes, preferences, settings,
-cache data, and an optional GitHub token in your local Chrome profile. It sends
-repository context and search queries directly to GitHub's API to provide its
-features. The optional token is sent only to api.github.com. OctoLens has no
-developer-operated backend, analytics, ads, or sale of user data.
+Saves the user’s library, notes, selected quotes, research sessions, watchlist, preferences, recent repository visits, cache and optional GitHub token locally. Temporary session storage passes the selected repository to the research panel.
 
-Public GitHub API access works without a token. An optional fine-grained token
-can provide a larger API allowance. Use the least privilege required for public
-repository access.
+### sidePanel
 
-OctoLens is open source under AGPL-3.0.
+Displays the repository report, file index, project comparison and research library next to the GitHub page when the user opens Research.
 
-## URLs
+### alarms
 
-**Homepage:** https://github.com/dataswarmproject/octolens
+Checks one due repository from the user’s watchlist each hour while the browser runs. Each watched project is normally checked once a day. The results stay in the browser.
 
-**Support:** https://github.com/dataswarmproject/octolens/issues
+### GitHub host access and content script
 
-**Privacy policy:** https://github.com/dataswarmproject/octolens/blob/main/PRIVACY.md
+The content script on github.com identifies the current repository and repository links. It displays related projects, hover previews and commands and lets the user annotate selected text. Access to api.github.com retrieves public metadata, GitHub search results and project evidence directly from GitHub, with optional user-provided authentication.
 
-## Privacy practices answers
+### Optional loopback host access
 
-### Permission justifications
+Optional access to http://127.0.0.1/* is requested when the user chooses Connect to Ollama. The extension uses only port 11434 for the model list, local chat and embeddings. The user can revoke access with Disconnect.
 
-**storage**
-Stores feature settings, bookmarks, recent public repository identifiers,
-private notes, personalization preferences, temporary GitHub API cache data, and
-an optional GitHub token in the user's local Chrome profile. This data supports
-the extension's visible features and is not sent to DataSwarm Project.
+### Remote executable code
 
-**Host access: https://api.github.com/***
-Fetches public repository metadata, search results, rate-limit status, and
-recommendation candidates directly from GitHub. If the user supplies an
-optional token, it is sent only to this HTTPS API.
+No. All executable JavaScript and CSS ship in the package. GitHub responses and optional local model results are treated as data.
 
-**Content script: https://github.com/***
-Reads the current public repository identifier and visible repository links so
-OctoLens can insert its discovery strip, show repository hovercards, and record
-the user-facing local Recent list. It does not read cookies, passwords, private
-messages, or form entries.
+## Data handling
 
-**Remote code**
-No. All executable JavaScript and CSS is included in the uploaded package.
+- Authentication information includes the optional token sent only to GitHub.
+- Web history includes GitHub repository identifiers and visits.
+- User activity includes interactions with recommendations such as clicks, likes and hides.
+- Website content includes GitHub metadata, file paths, public README excerpts and selected text.
+- User-provided content includes notes, annotations, collections, saved projects, search queries and optional model prompts.
 
-### User data categories handled
+RepoKin uses this data for visible repository research features. It does not operate a data collection server, sell data, use it for advertising or use it to assess creditworthiness. GitHub receives repository requests and searches. Optional local inference sends questions and public evidence to the user's local server. Exports can include private notes and quotes.
 
-- **Authentication information:** optional GitHub personal access token; stored
-  locally and sent only to GitHub's HTTPS API for authentication.
-- **Web browsing activity:** public GitHub repository identifiers visited on
-  GitHub; stored locally for the visible Recent feature and sent to GitHub's API
-  to provide repository intelligence and recommendations.
-- **User-generated content:** private repository notes and bookmarks; stored
-  locally and never sent to DataSwarm Project.
-- **Website content and resources:** public repository identifiers and public
-  metadata needed for visible recommendations, statistics, and hovercards.
+## Reviewer instructions
 
-### Limited-use certification
+No account, payment, API token or AI service is needed for the main features.
 
-The extension's data handling is limited to its single purpose and visible
-user-facing features. User data is not sold, transferred for advertising or
-creditworthiness, used for personalized advertising, or made available for
-unrelated human review. Data is transferred only to GitHub as necessary to
-provide the extension's purpose or when the user deliberately opens an external
-link.
-
-## Distribution
-
-- Visibility: Public
-- Regions: All regions supported by the Chrome Web Store
-- Pricing: Free
-- Contains ads: No
-- In-app purchases: No
-
-## Reviewer test instructions
-
-1. Install OctoLens and open `https://github.com/pmndrs/zustand`.
-2. Wait for the OctoLens strip below the repository navigation.
-3. Confirm similar repository cards load and the like, hide, bookmark, note,
-   clone, and editor controls are visible.
-4. Hover a repository link elsewhere on GitHub to see an OctoLens hovercard.
-5. Open the toolbar popup to test search, Saved, Recent, Notes, and Settings.
-6. The optional GitHub token is not required for review.
+1. Open https://github.com/pmndrs/zustand. Check the Similar repositories strip. Choose a ranking mode, then expand Match details.
+2. Select Research and Analyze. Open Files to browse the README and file tree. Reports use public samples and may show missing evidence if GitHub limits requests.
+3. Open Compare. Keep pmndrs/zustand, remove unwanted suggestions, then add pmndrs/jotai. Analyze any project without a report. Open Adjust weights and export a report.
+4. Press Alt+Shift+K on a repository page for commands. Select a README passage first to test private annotations. Open Library to find it.
+5. Use Watch to create a local baseline, Check to refresh it, then Unwatch to stop. This does not change GitHub account settings.
+6. Optional only. Ask can use an existing offline Ollama model on 127.0.0.1:11434 after the user grants loopback access. No remote executable code is downloaded. Use Disconnect to revoke access.

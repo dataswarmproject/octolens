@@ -1,4 +1,4 @@
-// OctoLens popup: search, bookmarks, recent history, settings.
+// RepoKin popup: search, bookmarks, recent history, settings.
 
 const $ = (id) => document.getElementById(id);
 
@@ -338,7 +338,7 @@ async function exportLocalData() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `octolens-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  link.download = `repokin-backup-${new Date().toISOString().slice(0, 10)}.json`;
   link.click();
   URL.revokeObjectURL(url);
   setDataStatus('Backup exported. Your token was not included.', 'ok');
@@ -347,7 +347,7 @@ async function exportLocalData() {
 async function importLocalData(file) {
   if (!file) return;
   if (file.size > 4_000_000) {
-    setDataStatus('Backup is too large. OctoLens accepts files up to 4 MB.', 'err');
+    setDataStatus('Backup is too large. RepoKin accepts files up to 4 MB.', 'err');
     return;
   }
 
@@ -360,7 +360,7 @@ async function importLocalData(file) {
   }
 
   const confirmed = window.confirm(
-    'Import this OctoLens backup? It will replace local bookmarks, history, notes, interests and feature settings. Version 2 backups also replace research data and resume public repository watch checks. Your GitHub token will stay unchanged.'
+    'Import this RepoKin or OctoLens backup? It will replace local bookmarks, history, notes, interests and feature settings. Version 2 backups also replace research data and resume public repository watch checks. Your GitHub token will stay unchanged.'
   );
   if (!confirmed) {
     setDataStatus('Import cancelled.');
@@ -370,7 +370,7 @@ async function importLocalData(file) {
   setDataStatus('Validating backup…');
   const resp = await send({ type: 'IMPORT_DATA', importData });
   if (!resp || !resp.ok) {
-    setDataStatus('Import failed. Choose a valid OctoLens backup file.', 'err');
+    setDataStatus('Import failed. Choose a valid RepoKin or OctoLens backup file.', 'err');
     return;
   }
 
@@ -389,7 +389,7 @@ const REPO_URL = 'https://github.com/dataswarmproject/octolens';
 const PRIVACY_URL = `${REPO_URL}/blob/main/PRIVACY.md`;
 
 document.addEventListener('DOMContentLoaded', async () => {
-  $('version').textContent = `OctoLens v${chrome.runtime.getManifest().version}`;
+  $('version').textContent = `RepoKin v${chrome.runtime.getManifest().version}`;
   $('repo-link').addEventListener('click', (e) => {
     e.preventDefault();
     openUrl(REPO_URL);

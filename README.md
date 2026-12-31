@@ -1,10 +1,12 @@
-# OctoLens 2.0
+# RepoKin 2.0
+
+Previously called OctoLens. The project still lives at `dataswarmproject/octolens` and imports OctoLens backups.
 
 Find alternatives to a GitHub project, check how it’s maintained, and compare your shortlist without leaving the repository page.
 
-**[Download OctoLens 2.0 for Edge and Chrome](https://github.com/dataswarmproject/octolens/releases/download/v2.0.0/octolens-2.0.0-chrome.zip)** · [Installation](#installation) · [Release notes](https://github.com/dataswarmproject/octolens/releases/tag/v2.0.0) · [Privacy](PRIVACY.md)
+**[Download RepoKin source for Edge and Chrome](https://github.com/dataswarmproject/octolens/archive/refs/heads/main.zip)** · [Installation](#installation) · [Original OctoLens 2.0 release](https://github.com/dataswarmproject/octolens/releases/tag/v2.0.0) · [Privacy](PRIVACY.md)
 
-![OctoLens on the Zustand GitHub page, showing three related repositories, their match scores, language filters and clone shortcuts](assets/screenshots/discovery.png)
+![RepoKin on the Zustand GitHub page, showing three related repositories, their match scores, language filters and clone shortcuts](assets/screenshots/discovery.png)
 
 ## Start with a repository
 
@@ -24,7 +26,7 @@ Modes reorder the current GitHub search results. **Rising** uses observed star g
 
 ## Research a project
 
-Click **Research → Analyze**. The sidebar collects public evidence on demand. Choose **Open in tab** for a wider view. If the browser can’t open a sidebar, OctoLens opens a tab.
+Click **Research → Analyze**. The sidebar collects public evidence on demand. Choose **Open in tab** for a wider view. If the browser can’t open a sidebar, RepoKin opens a tab.
 
 | Overview | Files | Graph |
 | --- | --- | --- |
@@ -47,18 +49,18 @@ The file browser also detects Docker files, platform mentions and common install
 ## Keep your research together
 
 - **Library** searches bookmarks, recent projects, packages, private notes and annotations. Open **Organize** to create collections. Language, topic and Docker groups update automatically. Possible duplicates are flagged for review.
-- **Annotations** attach a private note to a file or README. Select text on GitHub, press **Alt+Shift+K**, then choose **Annotate selection**. OctoLens saves the link and up to 400 characters. Highlighting depends on an exact text match.
+- **Annotations** attach a private note to a file or README. Select text on GitHub, press **Alt+Shift+K**, then choose **Annotate selection**. RepoKin saves the link and up to 400 characters. Highlighting depends on an exact text match.
 - **Watchlist** tracks pushes, star changes, open issue and pull request counts, and archival status for up to 20 projects. The first check establishes a baseline. An hourly alarm checks one due project while the browser is running. Use **Check** for a manual refresh.
 - **Ask** searches the library locally or sends a query to GitHub when you choose **Search GitHub**. Optional local models can summarize the selected reports, discuss architecture and integration, or rank up to 80 library projects by embedding similarity.
 
 <details>
 <summary><strong>Toolbar popup and keyboard shortcuts</strong></summary>
 
-<p><img src="assets/screenshots/popup.png" width="422" alt="OctoLens toolbar popup with search, saved repositories, recent visits, notes and settings"></p>
+<p><img src="assets/screenshots/popup.png" width="422" alt="RepoKin toolbar popup with search, saved repositories, recent visits, notes and settings"></p>
 
 | Shortcut | Action |
 | --- | --- |
-| **Alt+Shift+K** | Search OctoLens commands on repository and file pages |
+| **Alt+Shift+K** | Search RepoKin commands on repository and file pages |
 | **Alt+Shift+O** | Collapse or expand the recommendation strip |
 
 The popup also provides GitHub search, recent visits, private notes, saved repositories and backup controls. Use the repository strip to copy clone commands or open a project in an editor.
@@ -67,20 +69,20 @@ The popup also provides GitHub search, recent visits, private notes, saved repos
 
 ## Installation
 
-1. [Download the extension ZIP](https://github.com/dataswarmproject/octolens/releases/download/v2.0.0/octolens-2.0.0-chrome.zip) and extract it to a folder you’ll keep. The file named **octolens-2.0.0-chrome.zip** works in both Edge and Chrome.
+1. [Download the source ZIP](https://github.com/dataswarmproject/octolens/archive/refs/heads/main.zip) and extract it to a folder you’ll keep. The **octolens-main** folder contains the complete unpacked extension. No compilation is required.
 2. In a current version of Edge or Chrome, open **edge://extensions** or **chrome://extensions**. The manifest requires Chromium 116 or newer.
 3. Enable **Developer mode**, choose **Load unpacked** and select the extracted folder containing **manifest.json**.
 4. Refresh open GitHub tabs. Visit a public repository and select **Research**.
 
-**Upgrading an unpacked copy** — Export a backup from the popup’s **Settings**. Replace the package files in the same folder and click **Reload** on the OctoLens extension card. Refresh GitHub tabs. Version 2 imports version 1 backups and adds collections, annotations, watch targets, saved sessions and comparison weights to new backups.
+**Upgrading an unpacked copy** — Export a backup from the popup’s **Settings**. Replace the package files in the same folder and click **Reload** on the RepoKin or OctoLens extension card. Refresh GitHub tabs. Version 2 imports version 1 backups and adds collections, annotations, watch targets, saved sessions and comparison weights to new backups.
 
 ## Privacy and optional AI
 
-OctoLens stores your library, preferences, reports and optional GitHub token in the local browser profile. Public repository requests and GitHub searches go directly to GitHub. There is no OctoLens account or analytics service. Backups exclude the GitHub token and API cache. Exported files may contain private notes and quotes. See the [privacy policy](PRIVACY.md).
+RepoKin stores your library, preferences, reports and optional GitHub token in the local browser profile. Public repository requests and GitHub searches go directly to GitHub. There is no RepoKin account or analytics service. Backups exclude the GitHub token and API cache. Exported files may contain private notes and quotes. See the [privacy policy](PRIVACY.md).
 
 **Optional Ollama setup** — Run a trusted local Ollama server at `http://127.0.0.1:11434` with an installed offline model. In **Ask**, choose **Connect to Ollama** and grant loopback access. Select a chat model for questions or an embedding model for library search. Use **Disconnect** to revoke access.
 
-The extension sends your question and public project evidence or search terms and public metadata to that local server. It skips models marked remote or named with “cloud”. Check the server’s own logging and network configuration. OctoLens doesn’t install models. Review generated advice against the project source.
+The extension sends your question and public project evidence or search terms and public metadata to that local server. It skips models marked remote or named with “cloud”. Check the server’s own logging and network configuration. RepoKin doesn’t install models. Review generated advice against the project source.
 
 ## How the scores work
 

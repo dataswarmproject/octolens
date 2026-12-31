@@ -94,7 +94,7 @@ async function watch(key) {
 }
 function download(name,content,type='text/plain') {
   const url=URL.createObjectURL(new Blob([content],{type}));
-  Object.assign(dom('a'),{download:'octolens-'+name,href:url}).click();
+  Object.assign(dom('a'),{download:'repokin-'+name,href:url}).click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 function metrics(pairs) {
@@ -212,7 +212,7 @@ function exportReport(items,format) {
   if(format==='csv') return download('comparison.csv',Research.csv(table),'text/csv');
   if(format==='json') return download('comparison.json',JSON.stringify({weights,keys,rows,changes,items},null,2),'application/json');
   const escape=x=>String(x??'—').replace(/[|\r\n<>[\]]/g,' ');
-  const md=['# OctoLens research report','', 'Weighted scores use shared evidence only. Health excludes footprint. Signals are sampled estimates.',
+  const md=['# RepoKin research report','', 'Weighted scores use shared evidence only. Health excludes footprint. Signals are sampled estimates.',
     '', 'Weights used · '+(keys.map(k=>Research.criteria[k]+' '+weights[k]).join(', ')||'None'),'',table[0],table[0].map(()=>'---'),...table.slice(1)].map(line=>Array.isArray(line)?'| '+line.map(escape).join(' | ')+' |':line);
   for(const r of items) md.push('','## ['+r.meta.full_name+']('+github+r.meta.full_name+')','',
     '- Contributors sampled · '+r.people.length,'- Median time to close · '+days(r.resolution),'- Median release interval · '+days(r.cadence),
@@ -337,10 +337,10 @@ function library() {
   }
   if(duplicates.length) main.append(more('Possible duplicate bookmarks · '+duplicates.length,...duplicates));
   main.append(box('Projects',stack(search,group),results),row(btn('Export list as CSV',()=>download('library.csv',Research.csv([['Repository','Language','Description','Note'],...filtered().map(k=>[k,info(k).language,info(k).description,notes(k)])]),'text/csv')),
-    btn('Export Markdown',()=>download('library.md',filtered().map(k=>'- ['+k+']('+github+k+')').join('\n'),'text/markdown'))),hint('Language and topic groups update automatically. Export a full JSON backup from the OctoLens popup.'));
+    btn('Export Markdown',()=>download('library.md',filtered().map(k=>'- ['+k+']('+github+k+')').join('\n'),'text/markdown'))),hint('Language and topic groups update automatically. Export a full JSON backup from the RepoKin popup.'));
 }
 function watchlist() {
-  main.append(title('Watchlist'),hint('OctoLens checks one due repository each hour while the browser runs. Each project is checked at most daily unless you refresh it.'));
+  main.append(title('Watchlist'),hint('RepoKin checks one due repository each hour while the browser runs. Each project is checked at most daily unless you refresh it.'));
   if(id) main.append(pair(jump(id),btn(data.watch?.[id]?'Unwatch':'Watch',()=>watch(id))));
   const projects=Object.entries(data.watch||{});
   if(!projects.length) main.append(hint('Open a project and choose Watch to track changes locally.'));

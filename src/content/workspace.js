@@ -34,9 +34,9 @@ const OctoWorkspace = (() => {
     const quote=selection();
     const dialog=document.createElement('dialog');
     dialog.id='ol-palette';
-    dialog.setAttribute('aria-label','OctoLens commands');
+    dialog.setAttribute('aria-label','RepoKin commands');
     const input=document.createElement('input');
-    input.placeholder='Search OctoLens commands';
+    input.placeholder='Search RepoKin commands';
     input.setAttribute('aria-label',input.placeholder);
     const list=document.createElement('div');
     dialog.append(input,list);

@@ -1,4 +1,4 @@
-// OctoLens service worker: GitHub API access, caching, bookmarks, settings.
+// RepoKin service worker: GitHub API access, caching, bookmarks, settings.
 // All state lives in chrome.storage — the worker itself is ephemeral.
 
 importScripts('../research/model.js');
@@ -240,7 +240,7 @@ async function exportData() {
   return {
     ok: true,
     exportData: {
-      app: 'OctoLens',
+      app: 'RepoKin',
       schemaVersion: DATA_SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
       data: {
@@ -266,7 +266,7 @@ async function importData(importDocument) {
     throw { code: 'invalid_import' };
   }
   if (!serialized || serialized.length > MAX_IMPORT_BYTES ||
-      !isRecord(importDocument) || importDocument.app !== 'OctoLens' ||
+      !isRecord(importDocument) || !['RepoKin', 'OctoLens'].includes(importDocument.app) ||
       ![1, DATA_SCHEMA_VERSION].includes(importDocument.schemaVersion) ||
       !isRecord(importDocument.data)) {
     throw { code: 'invalid_import' };

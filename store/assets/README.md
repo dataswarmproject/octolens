@@ -1,16 +1,13 @@
-# Chrome Web Store artwork
+# RepoKin store artwork
 
-Generated with `scripts/generate-store-assets.ps1` from the real OctoLens UI
-screenshots and extension icon.
+The five 1280 × 800 PNGs show the running 2.0.0 extension on a public GitHub repository and in Research. The analysis examples use Zustand and Jotai. The graph also includes related public projects saved in the test profile.
 
-| File | Size | Use |
-|---|---:|---|
-| `store-icon-128.png` | 128×128 | Store icon |
-| `screenshot-01-discovery.png` | 1280×800 | Primary listing screenshot |
-| `screenshot-02-workspace.png` | 1280×800 | Secondary listing screenshot |
-| `promo-small-440x280.png` | 440×280 | Small promo tile |
-| `promo-marquee-1400x560.png` | 1400×560 | Optional marquee tile |
+Use store-icon-128.png for Chrome. The package also contains the same monochrome mark at 512 pixels for Microsoft Edge. The promotional tiles come from [promo.html](../promo.html), rendered at 440 × 280 and 1400 × 560.
 
-The popup source image is cropped above its historical version footer so the
-listing remains accurate for the current release. Regenerate the source popup
-screenshot after the next full visual capture.
+To refresh the artwork, capture the repository, health report, weighted results, graph and command palette in a test profile. Save those PNGs with the names kin-discovery, kin-overview, kin-results, kin-connections and kin-commands. Save the tiles as kin-small.png and kin-large.png. Run the following from the project root to validate and copy the images.
+
+~~~powershell
+./scripts/generate-store-assets.ps1 -CaptureDirectory path/to/captures
+~~~
+
+See [store copy and review instructions](../CHROME-WEB-STORE-LISTING.md).

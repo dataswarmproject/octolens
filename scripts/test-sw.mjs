@@ -1,4 +1,4 @@
-// OctoLens service-worker test harness.
+// RepoKin service-worker test harness.
 // Loads src/background/service-worker.js in a Node VM with a mocked chrome.*
 // surface, then exercises the message handlers.
 //
@@ -357,7 +357,7 @@ async function offlineTests() {
 
     const exported = await send({ type: 'EXPORT_DATA' });
     check('export includes portable user data',
-      exported.ok && exported.exportData.app === 'OctoLens' &&
+      exported.ok && exported.exportData.app === 'RepoKin' &&
       exported.exportData.data.bookmarks[0].full_name === 'acme/rocket');
     check('export excludes token and API cache',
       exported.ok && !('token' in exported.exportData.data.settings) &&
@@ -399,7 +399,7 @@ async function offlineTests() {
 
     const invalid = await send({
       type: 'IMPORT_DATA',
-      importData: { app: 'OctoLens', schemaVersion: 99, data: {} }
+      importData: { app: 'RepoKin', schemaVersion: 99, data: {} }
     });
     check('unknown import schema is rejected without changing data',
       invalid.ok === false && invalid.error === 'invalid_import' &&
@@ -642,6 +642,8 @@ async function researchTests() {
   check('watch detects change after baseline',saved().alerts[0].text.includes('+10 stars'));
   const {exportData}=await send({type:'EXPORT_DATA'});
   check('v2 backup excludes evidence and private settings',exportData.schemaVersion===2 && !exportData.data.research.evidence && !exportData.data.settings.token);
+  check('RepoKin accepts OctoLens v2 backups',(await send({type:'IMPORT_DATA',importData:{...exportData,app:'OctoLens'}})).ok);
+  check('unexpected application names rejected',!(await send({type:'IMPORT_DATA',importData:{...exportData,app:'Other'}})).ok);
   const restored=await send({type:'IMPORT_DATA',importData:exportData});
   check('v2 restores research & resets watch baseline',restored.ok && !saved().watch[id].baseline && saved().annotations[0].text==='Note');
   const candidate={...SAMPLE_REPO,full_name:'a/peer',description:'rocket engine simulation for spacecraft self hosted via docker',pushed_at:date(1)};

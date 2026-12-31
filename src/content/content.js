@@ -1,4 +1,4 @@
-// OctoLens content script: injects a native-looking "Similar repositories"
+// RepoKin content script: injects a native-looking "Similar repositories"
 // strip at the top of GitHub repo pages (above the file browser, like a
 // sponsored slot above search results), plus repo hovercards on links.
 // Works on both GitHub layouts (classic server-rendered and the React
@@ -200,7 +200,7 @@
   }
 
   function buildShell(target, state) {
-    const root = h('section', { id: PANEL_ID, class: 'ol-strip', 'aria-label': 'OctoLens' });
+    const root = h('section', { id: PANEL_ID, class: 'ol-strip', 'aria-label': 'RepoKin' });
 
     const noteBtn = h('button', {
       class: 'ol-iconbtn ol-notebtn' + (state.note ? ' ol-has-note' : ''),
@@ -211,8 +211,8 @@
 
     const bookmarkBtn = h('button', {
       class: 'ol-iconbtn ol-bookmark' + (state.bookmarked ? ' ol-active' : ''),
-      title: state.bookmarked ? 'Remove OctoLens bookmark' : 'Bookmark this repo in OctoLens',
-      'aria-label': 'Toggle OctoLens bookmark',
+      title: state.bookmarked ? 'Remove RepoKin bookmark' : 'Bookmark this repo in RepoKin',
+      'aria-label': 'Toggle RepoKin bookmark',
       onclick: async () => {
         try {
           const resp = await chrome.runtime.sendMessage({
@@ -227,24 +227,24 @@
     const refreshBtn = h('button', {
       class: 'ol-iconbtn',
       title: 'Refresh (bypass cache)',
-      'aria-label': 'Refresh OctoLens data',
+      'aria-label': 'Refresh RepoKin data',
       onclick: () => { void main(true); }
     }, svg('refresh'));
 
     const collapseBtn = h('button', {
       class: 'ol-iconbtn ol-collapse-btn',
       title: 'Collapse (Alt+Shift+O)',
-      'aria-label': 'Collapse OctoLens strip',
+      'aria-label': 'Collapse RepoKin strip',
       'aria-expanded': 'true',
       onclick: () => { void toggleCollapsed(); }
     }, svg('chevron'));
 
     const head = h('div', { class: 'ol-strip-head' },
-      h('span', { class: 'ol-strip-title', title: 'OctoLens' },
+      h('span', { class: 'ol-strip-title', title: 'RepoKin' },
         h('span', { class: 'ol-mark', 'aria-hidden': 'true' }), h('span', { text: state.title })
       ),
       h('div', { class: 'ol-toolbar' }),
-      h('button',{class:'ol-iconbtn',title:'OctoLens commands (Alt+Shift+K)','aria-label':'OctoLens commands',
+      h('button',{class:'ol-iconbtn',title:'RepoKin commands (Alt+Shift+K)','aria-label':'RepoKin commands',
         onclick:()=>OctoWorkspace.palette()},svg('dots')), refreshBtn, noteBtn, bookmarkBtn, collapseBtn
     );
 
@@ -253,7 +253,7 @@
     root.append(head, body, foot);
 
     if (state.collapsed) {
-      collapseBtn.setAttribute('aria-label', 'Expand OctoLens strip');
+      collapseBtn.setAttribute('aria-label', 'Expand RepoKin strip');
       root.classList.add('ol-collapsed');
       collapseBtn.setAttribute('aria-expanded', 'false');
       collapseBtn.title = 'Expand';
@@ -266,7 +266,7 @@
     if (!btn) return;
     btn.classList.toggle('ol-active', marked);
     btn.replaceChildren(svg(marked ? 'starFill' : 'star'));
-    btn.title = marked ? 'Remove OctoLens bookmark' : 'Bookmark this repo in OctoLens';
+    btn.title = marked ? 'Remove RepoKin bookmark' : 'Bookmark this repo in RepoKin';
   }
 
   async function toggleCollapsed() {
@@ -276,7 +276,7 @@
     const btn = root.querySelector('.ol-collapse-btn');
     if (btn) {
       btn.setAttribute('aria-expanded', String(!collapsed));
-      btn.setAttribute('aria-label', collapsed ? 'Expand OctoLens strip' : 'Collapse OctoLens strip');
+      btn.setAttribute('aria-label', collapsed ? 'Expand RepoKin strip' : 'Collapse RepoKin strip');
       btn.title = collapsed ? 'Expand (Alt+Shift+O)' : 'Collapse (Alt+Shift+O)';
     }
     try { await chrome.storage.local.set({ stripCollapsed: collapsed }); } catch { /* ignore */ }
@@ -335,7 +335,7 @@
     if (!resp?.ok) {
       body.querySelector('.ol-retry')?.remove();
       body.prepend(h('p', { class: 'ol-note ol-retry', role: 'status',
-        text: 'Results have expired. Refresh OctoLens to update the list.' }));
+        text: 'Results have expired. Refresh RepoKin to update the list.' }));
       return;
     }
     if (mode !== state.mode) state.page = 0;
@@ -655,7 +655,7 @@
       groups.push(h('span', { class: 'ol-foot-group' },
         h('span', {
           class: 'ol-chip ol-chip-warn',
-          title: 'Unauthenticated GitHub API budget is almost used up. Add a token via the OctoLens toolbar popup for 5,000 requests/hour.',
+          title: 'Unauthenticated GitHub API budget is almost used up. Add a token via the RepoKin toolbar popup for 5,000 requests/hour.',
           text: `API low: ${core.remaining} left`
         })));
     }
@@ -799,7 +799,7 @@
       meta: null, similar: null, similarError: null, resetAt: null,
       key, seen:new Set(), mode: 'best', page: 0, language: '', compare: false, revision: 0, hidden: null,
       bookmarked: false, collapsed,
-      title: localSettings.showSimilar !== false ? 'Similar repositories' : 'OctoLens'
+      title: localSettings.showSimilar !== false ? 'Similar repositories' : 'RepoKin'
     };
     const { root, body, foot } = buildShell(target, state);
     renderSkeleton(body);

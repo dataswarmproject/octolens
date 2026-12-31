@@ -8,7 +8,7 @@ Set-StrictMode -Version Latest
 $manifestPath = Join-Path $ProjectRoot 'manifest.json'
 $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestPath | ConvertFrom-Json
 $outputDir = Join-Path $ProjectRoot 'dist'
-$outputPath = Join-Path $outputDir "octolens-$($manifest.version)-chrome.zip"
+$outputPath = Join-Path $outputDir "repokin-$($manifest.version).zip"
 
 New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
 if (Test-Path -LiteralPath $outputPath) {

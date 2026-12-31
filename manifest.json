@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "OctoLens — Similar Repos for GitHub",
+  "name": "RepoKin — Discover & Compare GitHub Repos",
   "version": "2.0.0",
-  "description": "Discover, analyze and compare GitHub repositories. Save private notes, watch changes and explore dependencies in the sidebar.",
+  "description": "Find related GitHub repositories, compare maintenance and dependencies, save private notes, and track project changes.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "sidePanel", "alarms"],
   "optional_host_permissions": ["http://127.0.0.1/*"],
@@ -11,7 +11,7 @@
   "commands": {
     "toggle-strip": {
       "suggested_key": { "default": "Alt+Shift+O" },
-      "description": "Collapse or expand the OctoLens strip"
+      "description": "Collapse or expand the RepoKin strip"
     }
   },
   "background": {
@@ -31,7 +31,7 @@
   }],
   "action": {
     "default_popup": "src/popup/popup.html",
-    "default_title": "OctoLens",
+    "default_title": "RepoKin",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",

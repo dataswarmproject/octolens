@@ -2,18 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>OctoLens</title>
+  <title>RepoKin</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header>
     <span class="ol-mark" aria-hidden="true"></span>
-    <h1>OctoLens</h1>
+    <h1>RepoKin</h1>
     <a class="ghost-btn" href="../research/index.html#library" target="_blank" rel="noopener">Research</a>
     <span id="rate" class="rate" title="GitHub API quota remaining"></span>
   </header>
 
-  <nav id="tabs" role="tablist" aria-label="OctoLens workspace">
+  <nav id="tabs" role="tablist" aria-label="RepoKin workspace">
     <button class="tab" data-tab="search"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l4 4 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0"/></svg>Search</button>
     <button class="tab" data-tab="bookmarks"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-5z"/></svg>Saved</button>
     <button class="tab" data-tab="recent"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6 M3 10a9 9 0 1 1 1 7 M12 7v5l4 2"/></svg>Recent</button>
@@ -48,7 +48,7 @@
       <div class="query"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l4 4 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0"/></svg><input type="search" class="local-filter" aria-label="Filter saved repositories" placeholder="Filter saved repositories…" autocomplete="off"></div>
       <p class="hint filter-status" role="status"></p>
       <ul id="bookmark-list" class="repo-list"></ul>
-      <p id="bookmark-empty" class="empty"><strong>No saved repositories</strong>Use the star in OctoLens to save a repository here.</p>
+      <p id="bookmark-empty" class="empty"><strong>No saved repositories</strong>Use the star in RepoKin to save a repository here.</p>
     </section>
 
     <section id="tab-recent" class="tab-page">
@@ -63,7 +63,7 @@
       <div class="query"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l4 4 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0"/></svg><input type="search" class="local-filter" aria-label="Filter your notes" placeholder="Filter your notes…" autocomplete="off"></div>
       <p class="hint filter-status" role="status"></p>
       <ul id="note-list" class="repo-list"></ul>
-      <p id="notes-empty" class="empty"><strong>No notes yet</strong>Open the note editor in OctoLens on a repository page.</p>
+      <p id="notes-empty" class="empty"><strong>No notes yet</strong>Open the note editor in RepoKin on a repository page.</p>
     </section>
 
     <section id="tab-settings" class="tab-page">
@@ -113,10 +113,10 @@
 
       <h2>Privacy</h2>
       <p class="hint">
-        OctoLens keeps your bookmarks, recent repositories, notes, preferences,
+        RepoKin keeps your bookmarks, recent repositories, notes, preferences,
         settings and optional token on this device. Repository context and search
         queries go directly to GitHub. Optional Ollama requests go to your local server. The token is sent only
-        to <code>api.github.com</code>. No OctoLens server, analytics, ads or data sale.
+        to <code>api.github.com</code>. No RepoKin server, analytics, ads or data sale.
         <a id="privacy-link" href="https://github.com/dataswarmproject/octolens/blob/main/PRIVACY.md">Read the privacy policy</a>.
       </p>
     </section>
@@ -128,7 +128,7 @@
     <a id="repo-link" href="https://github.com/dataswarmproject/octolens">GitHub ↗</a>
     <span class="foot-sep">·</span>
     <a id="footer-privacy-link" href="https://github.com/dataswarmproject/octolens/blob/main/PRIVACY.md">Privacy ↗</a>
-    <kbd title="Collapse or expand OctoLens on a repository page">Alt+Shift+O</kbd>
+    <kbd title="Collapse or expand RepoKin on a repository page">Alt+Shift+O</kbd>
   </footer>
 
   <script src="popup.js"></script>
