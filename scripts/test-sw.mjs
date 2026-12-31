@@ -67,9 +67,13 @@ function buildContext(fetchImpl) {
   };
   const ctx = {
     chrome,
+    importScripts(file) {
+      vm.runInContext(readFileSync(join(ROOT, 'src/background', file), 'utf8'), ctx, { filename: file });
+    },
     fetch: fetchImpl,
     console,
     AbortSignal,
+    TextEncoder, TextDecoder, atob,
     URL,
     setTimeout,
     clearTimeout,
@@ -402,6 +406,131 @@ async function offlineTests() {
       local.get('bookmarks')[0].full_name === 'space/burn');
   }
 
+console.log('\n== offline: contextual discovery ==');
+  {
+    const { ctx } = buildContext(async () => fakeResponse({}));
+    const now = Date.UTC(2026, 7, 1);
+    const prefs = await ctx.getPrefs();
+    const rank = (meta, rows, mode, personal = false) => ctx.rankSimilar(meta, rows, prefs, personal, mode, now);
+    const extension = {
+      ...SAMPLE_REPO, description: 'Recommendations for GitHub',
+      topics: ['recommendations', 'chrome-extension', 'browser-extension', 'github']
+    };
+    check('both retrieval paths respect an explicitly named extension host',
+      ctx.buildQueries(extension).length === 2 && ctx.buildQueries(extension).every(q => q.includes('github')));
+    const hostMatch = searchItem('dev/github-helper', { topics: ['browser-extension'] });
+    const otherHost = searchItem('dev/youtube', { topics: ['chrome-extension', 'browser-extension', 'recommendations'] });
+    check('host evidence beats generic extension tags', rank(extension, [hostMatch, otherHost])[0].full_name === hostMatch.full_name);
+    check('a platform topic alone cannot force a host-specific search',
+      !ctx.extensionContext({ ...extension, description: 'Browser recommendations' }));
+    const peers = Array.from({ length: 7 }, (_, i) =>
+      searchItem('big/project' + i, { topics: ['simulation'], stars: 999999 }));
+    const tiny = { ...searchItem('small/rocket', { topics: SAMPLE_REPO.topics, stars: 1 }),
+      description: 'Rocket engine simulator' };
+    const ranked = rank(SAMPLE_REPO, [...peers, tiny]);
+    check('a one-star match survives seven popular partial matches', ranked[0].full_name === tiny.full_name);
+    check('stars contribute at most four points', ranked.every(r => r.match.points.stars <= 4));
+    check('explanation adds up to the displayed score', ranked.every(r =>
+      Math.abs(Object.values(r.match.points).reduce((a, b) => a + b, 0) - r.match.score) < 0.001));
+    check('ties resolve consistently regardless of input order',
+      rank(SAMPLE_REPO, peers).map(r => r.full_name).join() ===
+      rank(SAMPLE_REPO, peers.slice().reverse()).map(r => r.full_name).join());
+    const rare = searchItem('other/motor', { topics: ['physics'] });
+    check('rare shared topics carry more evidence than ubiquitous ones',
+      rank(SAMPLE_REPO, peers.concat(rare))[0].full_name === rare.full_name);
+    const text = rank({ full_name: 'dev/alpha', description: 'C++ réseau distribué', topics: [] },
+      [{ ...tiny, topics: [], description: 'C++ réseau distribué' }, peers[0]]);
+    check('tagless matching supports Unicode and C++',
+      text[0].match.terms.includes('réseau') && text[0].match.terms.includes('c++'));
+    check('whole word topic matching avoids substrings', ctx.rankTopics({
+      description: 'Django code', topics: ['go', 'code']
+    })[0] === 'code');
+    const old = { ...tiny, pushed_at: '2017-01-01' };
+    const fresh = { ...tiny, full_name: 'other/rocket', language: 'Go', pushed_at: '2026-08-01' };
+    check('active mode can promote a recent cross-language peer',
+      rank(SAMPLE_REPO, [old, fresh])[0].full_name === old.full_name &&
+      rank(SAMPLE_REPO, [old, fresh], 'active')[0].full_name === fresh.full_name);
+    check('unknown and future dates get no activity bonus',
+      rank(SAMPLE_REPO, [{ ...old, pushed_at: 'invalid' }, { ...fresh, pushed_at: '2099-01-01' }])
+        .every(r => r.match.points.activity === 0));
+    const family = [tiny, { ...tiny, full_name: 'small/rocket2' },
+      { ...tiny, full_name: 'other/engine', description: 'Orbital dynamics', language: 'Rust' }];
+    // The Rust peer shares the same topics but has a distinct description and owner.
+    const simple = { ...SAMPLE_REPO, full_name: 'demo/base', description: '' };
+    check('explore penalizes repetition and promotes a different owner',
+      rank(simple, family, 'explore')[1].full_name === 'other/engine' &&
+      rank(simple, family, 'best')[1].full_name !== 'other/engine');
+    prefs.topics = { simulation: 5, rockets: 5, physics: 5 };
+    check('personalization saturates and can be disabled',
+      rank(simple, family, 'best', true)[0].match.points.preference <= 19 &&
+      rank(simple, family, 'best', false).every(i => i.match.points.preference === 0));
+    check('outbound queries never depend on learned interests',
+      ctx.buildQueries(SAMPLE_REPO, { topics: { rockets: 5 } }).join() === ctx.buildQueries(SAMPLE_REPO).join());
+  }
+  {
+    let calls = 0;
+    const request = { type: 'GET_REPO_INTEL', owner: 'acme', repo: 'rocket' };
+    const peer = searchItem('space/burn', { topics: ['physics'] });
+    const { send, local } = buildContext(async url => {
+      calls++;
+      if (url.includes('/repos/')) return fakeResponse({ body: SAMPLE_REPO });
+      return fakeResponse({ body: { items: [
+        peer, { ...peer, full_name: 'SPACE/Burn' },
+        ...['fork', 'archived', 'disabled', 'private'].map(flag =>
+          ({ ...peer, full_name: 'bad/' + flag, [flag]: true }))
+      ] } });
+    });
+    local.set('settings', { showSimilar: false, personalize: false });
+    const off = await send(request);
+    check('disabled recommendations skip search entirely', off.similar.length === 0 && calls === 1);
+    await send({ type: 'PREF_FEEDBACK', action: 'click', repo: peer });
+    check('disabled personalization skips implicit click learning', !local.has('prefs'));
+    local.set('settings', { showSimilar: true });
+    const on = await send(request);
+    check('two searches merge, deduplicate and exclude ineligible repositories',
+      calls === 3 && on.similar.length === 1 && on.similar[0].ranks.join() === '1,1');
+    check('reciprocal rank fusion caps double first place at five points', on.similar[0].match.points.search === 5);
+    const raw = local.get('pool4:acme/rocket').v.items[0];
+    check('pool has no personalized scores, explanations or like flags', !raw.match && !('liked' in raw));
+    const visited = local.get('recent')[0].visitedAt;
+    await Promise.all(['like', 'like', 'more_language'].map(action =>
+      send({ type: 'PREF_FEEDBACK', repo: peer, action, language: 'Rust' })));
+    const profile = (await send({ type: 'GET_PREFS' })).prefs;
+    check('concurrent feedback is serialized and repeated likes are idempotent',
+      profile.topics.physics === 1 && profile.languages.Rust === 1.5);
+    const again = await send({ ...request, cachedOnly: true, mode: 'explore' });
+    check('local rerank does not fetch or rewrite history', again.similar[0].liked &&
+      calls === 3 && local.get('recent')[0].visitedAt === visited);
+    await send({ type: 'CLEAR_CACHE' });
+    const missing = await send({ ...request, cachedOnly: true });
+    check('expired local rerank never silently spends API budget', missing.error === 'cache_miss' && calls === 3);
+  }
+  {
+    let searches = 0;
+    const { send, local } = buildContext(async url => {
+      if (url.includes('/repos/')) return fakeResponse({ body: SAMPLE_REPO });
+      if (++searches === 1) return fakeResponse({ body: { items: [searchItem('space/burn')] } });
+      return fakeResponse({ status: 429, rate: { limit: 10, remaining: 0, reset: Date.now() / 1000 + 120 } });
+    });
+    const req = { type: 'GET_REPO_INTEL', owner: 'acme', repo: 'rocket' };
+    const partial = await send(req);
+    check('rate limit on query two retains results and marks partial data',
+      partial.ok && !partial.similarError && partial.partial === 'rate_limit' && partial.similar.length === 1);
+    check('partial caches retry sooner than full results', local.get('pool4:acme/rocket').ttl === 300000);
+    await send({ ...req, refresh: true });
+    check('known exhausted budget suppresses further searches', searches === 2);
+  }
+  {
+    let calls = 0;
+    const { send, local } = buildContext(async () => {
+      calls++;
+      return fakeResponse({ body: { ...SAMPLE_REPO, private: true } });
+    });
+    const privateRepo = await send({ type: 'GET_REPO_INTEL', owner: 'acme', repo: 'rocket' });
+    check('non-public metadata never seeds discovery or history', privateRepo.error === 'not_found' &&
+      calls === 1 && !local.has('recent') && !local.has('meta2:acme/rocket'));
+  }
+
   console.log('\n== offline: request coalescing ==');
   {
     let fetchCount = 0;
@@ -445,10 +574,10 @@ async function liveTests() {
   check('live second call cached', r2.ok && fetchCount === before);
 
   const s = await send({ type: 'SEARCH_REPOS', q: 'zustand' });
-  check('live search ok', s.ok && s.items.length > 0 && s.total > 0);
+  check('live search ok', s.ok && s.items.length > 0 && s.total > 0, s.error);
   check('live search finds zustand',
-    s.items.some((i) => i.full_name.toLowerCase() === 'pmndrs/zustand'),
-    s.items.map((i) => i.full_name).join(', '));
+    s.items?.some((i) => i.full_name.toLowerCase() === 'pmndrs/zustand'),
+    s.error || s.items?.map((i) => i.full_name).join(', '));
 
   const t = await send({ type: 'TEST_TOKEN', token: '' });
   check('live rate_limit endpoint ok', t.ok === true && t.core > 0, JSON.stringify(t));
@@ -456,7 +585,82 @@ async function liveTests() {
 
 // ---------------------------------------------------------------- run
 
+async function researchTests() {
+  console.log('\n== research + ranking ==');
+  let calls=0,stars=100;
+  const file=text=>({encoding:'base64',content:Buffer.from(text).toString('base64')});
+  const date=days=>new Date(Date.now()-days*86400000).toISOString();
+  const {ctx,send,local}=buildContext(async url=>{
+    calls++;
+    const p=new URL(url).pathname.replace('/repos/acme/rocket','');
+    const routes={
+      '':{...SAMPLE_REPO,stargazers_count:stars,pushed_at:date(1)},
+      '/readme':file('# Quick start\nnpm install rocket\n## Usage\nLinux and Windows\n## Usage\n'),
+      '/git/trees/main':{tree:['package.json','Dockerfile','src/app.js'].map(path=>({type:'blob',path}))},
+      '/contents/package.json':file('{"dependencies":{"react":"19.0.0"}}'),
+      '/commits':[1,6,16,59,65].map(n=>({author:{login:'a'},commit:{committer:{date:date(n)}}})),
+      '/contributors':[{login:'a',contributions:60},{login:'b',contributions:40},{login:'bot',type:'Bot',contributions:100}],
+      '/releases':[1,8,15].map(n=>({tag_name:'v'+n,body:'Breaking changes',published_at:date(n)})),
+      '/issues':[{number:7,comments:1,user:{login:'a'},created_at:date(6),closed_at:date(3)},{pull_request:{}}],
+      '/issues/7/comments':[{user:{login:'b'},created_at:date(5)}],
+      '/branches':[{name:'main'}]
+    };
+    return fakeResponse({body:routes[p]||[],status:p in routes?200:404});
+  });
+  const R=vm.runInContext('Research',ctx);
+  const id='acme/rocket';
+  const run=()=>send({type:'ANALYZE',id});
+  const [a,b]=await Promise.all([run(),run()]);
+  check('one scan per concurrent project',a.ok && b.ok && calls===10,JSON.stringify([a.error,calls]));
+  const r=a.report;
+  await run();
+  check('analysis reads the cache',calls===10);
+  check('commit momentum compares equal windows',r.recent===3 && r.previous===1 && r.scores.momentum>50);
+  check('issue samples exclude PRs',r.issues===1 && Math.round(r.resolution)===3 && Math.round(r.replies[0])===24);
+  check('release cadence & breaking note',Math.round(r.cadence)===7 && r.releases[0].breaking);
+  check('contributor concentration excludes bots',r.half===1 && r.concentration===60 && r.scores.community===48);
+  check('file discovery detects direct packages and containers',r.deps[0]==='react' && r.docker.length===1 && r.platforms.length===2);
+  check('README duplicate anchors & command extraction',r.docs.headings[2].id==='usage-1' && r.docs.commands.length===1);
+  check('partial samples are unknown',R.inspect({},{commits:Array(100).fill({commit:{committer:{date:date(1)}}})}).health===null);
+  check('inactive archives never earn positive health',R.inspect({archived:true},{}).health===0);
+  const cmp=R.compare([{meta:{full_name:'a/a'},scores:{maintenance:50,docs:0,issues:10}},
+    {meta:{full_name:'b/b'},scores:{maintenance:0,docs:90}}]);
+  check('weighted comparison uses common evidence',cmp.keys.length===2 && cmp.rows[0].id==='a/a');
+  check('sensitivity identifies a changed winner',cmp.changes.some(c=>c.winner==='b/b'));
+  check('empty weights give no scores',R.compare([r],{}).rows[0].score===null);
+  check('graph overlaps are explainable',R.graph([{people:['a'],deps:['react']},{deps:['react'],people:['a']}])[0].strength===5);
+  check('CSV protects formula cells',R.csv([['=5','a"b']])==='"\'=5","a""b"');
+  const edit=(action,extra={})=>send({type:'RESEARCH_EDIT',id,action,...extra});
+  await Promise.all([edit('collection',{label:'Rockets'}),edit('session',{label:'Shortlist',ids:[id,'../bad']}),
+    edit('annotation',{path:'/acme/rocket/blob/main/app.js#L3',text:'Note',quote:'Source'}),edit('watch')]);
+  const saved=()=>local.get('researchData');
+  check('concurrent research edits survive serialization',saved().sessions[0].ids.length===1 && saved().collections.Rockets[0]===id && saved().annotations.length===1);
+  check('annotations scoped to repository',!(await edit('annotation',{path:'//other.example/acme/rocket',text:'no'})).ok);
+  check('invalid slugs are rejected',!(await send({type:'ANALYZE',id:'acme/..'})).ok);
+  await send({type:'CHECK_WATCH',id}); stars+=10;
+  await send({type:'CHECK_WATCH',id});
+  check('watch detects change after baseline',saved().alerts[0].text.includes('+10 stars'));
+  const {exportData}=await send({type:'EXPORT_DATA'});
+  check('v2 backup excludes evidence and private settings',exportData.schemaVersion===2 && !exportData.data.research.evidence && !exportData.data.settings.token);
+  const restored=await send({type:'IMPORT_DATA',importData:exportData});
+  check('v2 restores research & resets watch baseline',restored.ok && !saved().watch[id].baseline && saved().annotations[0].text==='Note');
+  const candidate={...SAMPLE_REPO,full_name:'a/peer',description:'rocket engine simulation for spacecraft self hosted via docker',pushed_at:date(1)};
+  const state={evidence:{[id]:{people:['a'],deps:['react']},'a/peer':{people:['a'],deps:['react']}},
+    history:{'a/peer':[{at:Date.now()-2*86400000,stars:100}]},arms:{}};
+  const prefs=await ctx.getPrefs();
+  const rank=mode=>ctx.rankSimilar(SAMPLE_REPO,[candidate,{...candidate,full_name:'b/peer'}],prefs,true,mode,Date.now(),state);
+  check('all 11 modes return finite scores',Object.keys(R.modes).length===11 && Object.keys(R.modes).every(mode=>rank(mode).every(x=>Number.isFinite(x.match.score))));
+  const points=rank('rising')[0].match.points;
+  check('collaborative, semantic, package & growth signals',points.collaborative===10 && points.semantic>0 && points.dependencies>0 && points.growth>0);
+  check('near duplicates downranked',rank('best')[1].match.points.duplicate<0);
+  check('self-hosting intent and UCB exploration apply',rank('hosted')[0].match.points.hosted>0 && rank('explore')[0].match.points.exploration>0);
+  await send({type:'EXPOSURE',items:[candidate]});
+  await send({type:'PREF_FEEDBACK',action:'like',repo:candidate});
+  check('feedback updates exploration arm',Object.values(saved().arms).some(x=>x.reward>0 && x.seen===1));
+}
+
 await offlineTests();
+await researchTests();
 if (LIVE) await liveTests();
 else console.log('\n(skipping live tests — pass --live to include them)');
 

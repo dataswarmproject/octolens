@@ -33,7 +33,10 @@
   };
 
   const ICONS = {
-    lens: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6.8" cy="6.8" r="4.3"/><path d="M10.2 10.2 L14 14"/></svg>',
+    best: '<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h12M2 8h8M2 12h4"/></svg>',
+    active: '<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8h3l2-6 4 12 2-6h3"/></svg>',
+    explore: '<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 8a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0M5 11l2-4 4-2-2 4z"/></svg>',
+    compare: '<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h12v10H2zM8 3v10"/></svg>',
     star: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 1.5l2 4.1 4.5.6-3.2 3.2.7 4.5L8 11.8l-4 2.1.7-4.5L1.5 6.2 6 5.6z"/></svg>',
     starFill: '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 1.5l2 4.1 4.5.6-3.2 3.2.7 4.5L8 11.8l-4 2.1.7-4.5L1.5 6.2 6 5.6z"/></svg>',
     refresh: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.5v3h-3"/></svg>',
@@ -78,7 +81,7 @@
   }
 
   function relTime(dateStr) {
-    if (!dateStr) return '—';
+    if (!dateStr || !Number.isFinite(Date.parse(dateStr))) return '—';
     const s = (Date.now() - new Date(dateStr).getTime()) / 1000;
     if (s < 60) return 'just now';
     if (s < 3600) return `${Math.floor(s / 60)}m ago`;
@@ -89,7 +92,7 @@
   }
 
   function repoAge(dateStr) {
-    if (!dateStr) return '—';
+    if (!dateStr || !Number.isFinite(Date.parse(dateStr))) return '—';
     const days = (Date.now() - new Date(dateStr).getTime()) / 86400000;
     if (days < 60) return `${Math.max(1, Math.floor(days))}d old`;
     if (days < 365) return `${Math.floor(days / 30)}mo old`;
@@ -124,14 +127,28 @@
     return { owner, repo };
   }
 
-  // Both the classic and the React repo layouts render inside
-  // .repository-content; prepending there puts the strip above the file
-  // browser (and the About sidebar) on either layout.
+  // Signed-in GitHub layouts can omit .repository-content. Prefer the
+  // classic mount, then a repository-specific container, then verified main.
   function findMount() {
-    return document.querySelector('.repository-content');
+    const classic = document.querySelector('.repository-content');
+    if (classic) return classic;
+    const target = repoFromPath();
+    if (!target) return null;
+    const slug = (target.owner + '/' + target.repo).toLowerCase();
+    const marker = document.querySelector('meta[name="octolytics-dimension-repository_nwo"]');
+    const canonical = document.querySelector('link[rel="canonical"]');
+    const matches = marker?.content.toLowerCase() === slug ||
+      canonical?.href.toLowerCase() === 'https://github.com/' + slug ||
+      Array.from(document.querySelectorAll('a[href$="/issues"], a[href$="/pulls"]'))
+        .some(link => link.pathname.toLowerCase().startsWith('/' + slug + '/'));
+    if (!matches) return null;
+    return document.querySelector('#repo-content-pjax-container, #repo-content-turbo-frame') ||
+      document.querySelector('main, [role="main"]');
   }
 
+  let panelObserver;
   function removePanel() {
+    panelObserver?.disconnect();
     const existing = document.getElementById(PANEL_ID);
     if (existing) existing.remove();
   }
@@ -144,29 +161,6 @@
     } catch {
       return null;
     }
-  }
-
-  // Re-fetch (cached) intel and re-render body + foot only — no skeleton, no
-  // shell rebuild. Used after preference feedback so ranking updates live.
-  async function refreshCards() {
-    const target = repoFromPath();
-    const root = document.getElementById(PANEL_ID);
-    if (!target || !root) return;
-    let resp = null;
-    try {
-      resp = await chrome.runtime.sendMessage({
-        type: 'GET_REPO_INTEL', owner: target.owner, repo: target.repo
-      });
-    } catch { return; }
-    if (!resp || !resp.ok) return;
-    const state = {
-      meta: resp.meta, similar: resp.similar, similarError: resp.similarError,
-      resetAt: resp.resetAt, hasToken: resp.hasToken, rate: resp.rate, note: resp.note
-    };
-    const body = root.querySelector('.ol-strip-body');
-    const foot = root.querySelector('.ol-strip-foot');
-    if (body && resp.settings.showSimilar) renderCards(body, state);
-    if (foot) renderFoot(foot, state, target, resp.settings);
   }
 
   function toggleNoteEditor(root, target, state) {
@@ -206,7 +200,7 @@
   }
 
   function buildShell(target, state) {
-    const root = h('div', { id: PANEL_ID, class: 'ol-strip' });
+    const root = h('section', { id: PANEL_ID, class: 'ol-strip', 'aria-label': 'OctoLens' });
 
     const noteBtn = h('button', {
       class: 'ol-iconbtn ol-notebtn' + (state.note ? ' ol-has-note' : ''),
@@ -246,13 +240,12 @@
     }, svg('chevron'));
 
     const head = h('div', { class: 'ol-strip-head' },
-      h('span', { class: 'ol-strip-title' },
-        svg('lens'),
-        h('span', { text: state.title }),
-        h('span', { class: 'ol-badge', text: 'OctoLens' })
+      h('span', { class: 'ol-strip-title', title: 'OctoLens' },
+        h('span', { class: 'ol-mark', 'aria-hidden': 'true' }), h('span', { text: state.title })
       ),
-      h('span', { class: 'ol-spacer' }),
-      refreshBtn, noteBtn, bookmarkBtn, collapseBtn
+      h('div', { class: 'ol-toolbar' }),
+      h('button',{class:'ol-iconbtn',title:'OctoLens commands (Alt+Shift+K)','aria-label':'OctoLens commands',
+        onclick:()=>OctoWorkspace.palette()},svg('dots')), refreshBtn, noteBtn, bookmarkBtn, collapseBtn
     );
 
     const body = h('div', { class: 'ol-strip-body' });
@@ -260,6 +253,7 @@
     root.append(head, body, foot);
 
     if (state.collapsed) {
+      collapseBtn.setAttribute('aria-label', 'Expand OctoLens strip');
       root.classList.add('ol-collapsed');
       collapseBtn.setAttribute('aria-expanded', 'false');
       collapseBtn.title = 'Expand';
@@ -282,6 +276,7 @@
     const btn = root.querySelector('.ol-collapse-btn');
     if (btn) {
       btn.setAttribute('aria-expanded', String(!collapsed));
+      btn.setAttribute('aria-label', collapsed ? 'Expand OctoLens strip' : 'Collapse OctoLens strip');
       btn.title = collapsed ? 'Expand (Alt+Shift+O)' : 'Collapse (Alt+Shift+O)';
     }
     try { await chrome.storage.local.set({ stripCollapsed: collapsed }); } catch { /* ignore */ }
@@ -307,108 +302,270 @@
     return h('p', { class: 'ol-note', text });
   }
 
-  function renderCards(body, state) {
-    if (state.similarError === 'rate_limit') {
-      const until = state.resetAt ? new Date(state.resetAt).toLocaleTimeString() : 'soon';
-      body.replaceChildren(note(
-        `GitHub API rate limit reached (resets ${until}). Add a personal access token via the OctoLens toolbar popup for much higher limits.`
-      ));
+  const MODES = [
+    ['best', 'Best match', 'Prioritize shared topics and descriptive terms'],
+    ['active', 'Active', 'Give more weight to recent pushes'],
+    ['explore', 'Explore', 'Reduce repetition across topics, descriptions and owners'],
+    ['alternatives','Alternatives','Emphasize semantic similarity'],
+    ['gems','Hidden gems','Prefer active projects with less visibility'],
+    ['rising','Rising','Observed growth or age-adjusted stars'],
+    ['production','Production candidates','Activity, license and analyzed health'],
+    ['complements','Complementary','Integrations, companion tools and package links'],
+    ['learning','Learning','Tutorials, examples and documentation'],
+    ['light','Lightweight','Repository size and known dependencies'],
+    ['hosted','Self-hosted','Self-hosting language or Docker files']
+  ];
+  // Keep the repository file browser within reach, even on phones.
+  function pageSize(root, state) {
+    if (state.compare) return 6;
+    return root.clientWidth <= 510 ? 1 : root.clientWidth <= 815 ? 2 : 3;
+  }
+
+  async function rerank(body, state, mode = state.mode, focus = '') {
+    const revision = ++state.revision;
+    const target = repoFromPath();
+    if (!target || !body.isConnected || state.key !== (target.owner + '/' + target.repo).toLowerCase()) return;
+    let resp;
+    try {
+      resp = await chrome.runtime.sendMessage({
+        type: 'GET_REPO_INTEL', ...target, mode, cachedOnly: true
+      });
+    } catch { /* show refresh hint below */ }
+    if (!body.isConnected || revision !== state.revision) return;
+    if (!resp?.ok) {
+      body.querySelector('.ol-retry')?.remove();
+      body.prepend(h('p', { class: 'ol-note ol-retry', role: 'status',
+        text: 'Results have expired. Refresh OctoLens to update the list.' }));
       return;
+    }
+    if (mode !== state.mode) state.page = 0;
+    Object.assign(state, resp, { mode });
+    renderCards(body, state);
+    if (focus) (body.parentElement.querySelector(focus) || body.parentElement.querySelector('.ol-modes'))
+      ?.focus({ preventScroll: true });
+  }
+
+  function controls(body, state, items) {
+    const root = body.parentElement;
+    const modes = h('select', { class: 'ol-filter ol-modes', 'aria-label': 'Rank repositories',
+      onchange: () => rerank(body,state,modes.value,'.ol-modes')
+    }, ...MODES.map(([value,text,title]) => h('option',{value,text,title})));
+    modes.value=state.mode;
+    const research=h('button',{class:'ol-choice ol-research',type:'button',text:'Research',
+      title:'Health, files, library and comparison (Alt+Shift+K for commands)',
+      onclick:()=>OctoWorkspace.open('overview',state.meta.full_name,[state.meta,...items.slice(state.page*state.size,state.page*state.size+state.size)].map(x=>x.full_name))
+    });
+    const redraw = selector => {
+      renderCards(body, state);
+      root.querySelector(selector)?.focus({ preventScroll: true });
+    };
+    const languages = [...new Set(state.similar.map(item => item.language).filter(Boolean))].sort();
+    const filter = h('select', {
+      class: 'ol-filter', 'aria-label': 'Filter by programming language',
+      onchange: () => {
+        state.language = filter.value;
+        state.page = 0;
+        redraw('.ol-filter');
+      }
+    }, h('option', { text: 'All languages', value: '' }),
+    ...languages.map(text => h('option', { text, value: text })));
+    filter.value = state.language;
+    const compare = h('button', {
+      type: 'button', class: 'ol-choice ol-compare',
+      title: 'Compare up to six results with the current repository',
+      'aria-pressed': String(state.compare),
+      onclick: () => { state.compare = !state.compare; redraw('.ol-compare'); }
+    }, svg('compare'), 'Compare');
+    const start = state.page * state.size;
+    const counter = h('span', {
+      class: 'ol-counter', role: 'status',
+      text: (start + 1) + '–' + Math.min(start + state.size, items.length) + ' of ' + items.length
+    });
+    const pages = h('div', { class: 'ol-pages' }, counter);
+    if (items.length > state.size) {
+      for (const [step, label, text] of [[-1, 'Previous', '‹'], [1, 'Next', '›']]) {
+        const cls = step < 0 ? 'ol-prev' : 'ol-next';
+        const btn = h('button', {
+          type: 'button', class: 'ol-choice ' + cls, text, 'aria-label': label + ' recommendations',
+          onclick: () => {
+            state.page += step;
+            redraw('.' + cls + ':enabled');
+            if (!root.contains(document.activeElement)) root.querySelector('.ol-pages button:enabled')?.focus();
+          }
+        });
+        btn.disabled = step < 0 ? start === 0 : start + state.size >= items.length;
+        pages.append(btn);
+      }
+    }
+    return h('div', { class: 'ol-tools' }, modes, languages.length ? filter : null, compare, research, pages);
+  }
+
+  function matchDetails(item, topScore) {
+    const { points, score, terms, topics } = item.match;
+    const names = {
+      semantic:'Semantic similarity', collaborative:'Shared contributors', dependencies:'Shared packages',
+      exploration:'Exploration',growth:'Star growth',velocity:'Stars per day proxy',gems:'Low visibility',
+      readiness:'Maintenance signals',learning:'Learning resources',light:'Small footprint',
+      complements:'Integration signals',hosted:'Hosting evidence',momentum:'Commit trend',duplicate:'Near duplicate',
+      topics: 'Topic overlap', text: 'Name and description', language: 'Language',
+      search: 'Search rank', activity: 'Recent push', stars: 'Stars',
+      host: 'Target platform', preference: 'Your interests', diversity: 'Repetition'
+    };
+    const summary = h('summary', { 'aria-label': 'Why ' + item.full_name + ' was recommended' },
+      h('span', { text: 'Match details' }),
+      h('span', { class: 'ol-score', title: 'Rank points relative to the top visible match' },
+        h('span', { class: 'ol-bar', 'aria-hidden': 'true' },
+          h('i', { style: 'width:' + Math.max(0, Math.min(100, 100 * score / Math.max(topScore, 0.1))) + '%' })),
+        h('span', { text: score.toFixed(1) + ' pts' })));
+    const details = h('details', { class: 'ol-match' }, summary);
+    if (item.match.duplicate) details.append(h('p',{text:'Similar metadata to '+item.match.duplicate}));
+    if (topics.length) details.append(h('p', { text: 'Shared topics · ' + topics.join(', ') }));
+    if (terms.length) details.append(h('p', { text: 'Shared terms · ' + terms.slice(0, 6).join(', ') }));
+    for (const [key, value] of Object.entries(points)) {
+      if (!value) continue;
+      const bar = h('span', { class: 'ol-bar', 'aria-hidden': 'true' }, h('i', {
+        style: 'width:' + (Math.abs(value) / 74 * 100) + '%'
+      }));
+      details.append(h('div', { class: 'ol-factor' + (value < 0 ? ' ol-minus' : '') },
+        h('span', { text: names[key] }), bar,
+        h('span', { text: (value > 0 ? '+' : '') + value.toFixed(1) })));
+    }
+    return details;
+  }
+
+  function comparison(state, page) {
+    const table = h('table', { 'aria-label': 'Repository comparison' });
+    const headings = ['Repository', 'Language', 'License', 'Last push', 'Stars', 'Forks', 'Rank points'];
+    table.append(h('thead', {}, h('tr', {}, ...headings.map(text => h('th', { text, scope: 'col' })))));
+    const rows = h('tbody');
+    for (const item of [state.meta, ...page]) {
+      const isSource = item === state.meta;
+      const label = isSource ? h('span', { text: item.full_name + ' (current)' })
+        : h('a', { href: item.html_url, text: item.full_name,
+          onclick: () => { void sendFeedback({ action: 'click', repo: item }); } });
+      const cells = [item.language || '—', item.license || '—', relTime(item.pushed_at),
+        item.stargazers_count.toLocaleString(), item.forks_count.toLocaleString(),
+        isSource ? '—' : item.match.score.toFixed(1)];
+      rows.append(h('tr', {}, h('th', { scope: 'row' }, label), ...cells.map(text => h('td', { text }))));
+    }
+    table.append(rows);
+    return h('div', { class: 'ol-table', tabindex: '0', role: 'region', 'aria-label': 'Scroll comparison' }, table);
+  }
+
+  function renderCards(body, state) {
+    body.replaceChildren();
+    const root = body.parentElement;
+    const toolbar = root.querySelector('.ol-toolbar');
+    toolbar.replaceChildren();
+    if (state.hidden) {
+      const item = state.hidden;
+      body.append(h('div', { class: 'ol-notice', role: 'status' },
+        h('span', { text: 'Hidden ' + item.full_name }),
+        h('button', { class: 'ol-mini ol-undo', text: 'Undo', onclick: async () => {
+          if (!(await sendFeedback({ action: 'undo_hide', repo: item }))?.ok) return;
+          state.hidden = null;
+          await rerank(body, state, state.mode, '.ol-modes');
+        } })));
+    }
+    if (state.similarError || !state.similar.length) {
+      toolbar.append(h('div',{class:'ol-tools'},h('button',{class:'ol-choice ol-research',type:'button',text:'Research',
+        onclick:()=>OctoWorkspace.open('overview',state.meta.full_name)})));
     }
     if (state.similarError) {
-      body.replaceChildren(note('Could not load similar repositories. Try the refresh button.'));
+      const until = state.resetAt ? new Date(state.resetAt).toLocaleTimeString() : 'soon';
+      body.append(note(state.similarError === 'rate_limit'
+        ? 'GitHub search limit reached. Try again ' + until + '.'
+        : 'Could not load similar repositories. Try the refresh button.'));
       return;
     }
-    if (!state.similar || state.similar.length === 0) {
-      const hint = (state.meta && state.meta.topics && state.meta.topics.length === 0)
-        ? ' This repo has no topics, so matching relies on keywords only.'
-        : '';
-      body.replaceChildren(note(`No similar repositories found.${hint}`));
+    if (state.partial) body.append(note('Showing partial results. Refresh later to retry the search.'));
+    if (!state.similar.length) {
+      body.append(note('No matching repositories to show.'));
       return;
     }
-
-    const genericTopic = (t) => {
-      const low = t.toLowerCase();
-      return low.startsWith('hacktoberfest') || [
-        'good-first-issue', 'help-wanted', 'beginner-friendly', 'first-timers-only',
-        'up-for-grabs', 'open-source', 'opensource', 'oss', 'community', 'free',
-        'awesome', 'awesome-list', 'resources', 'education', 'tutorial', 'examples'
-      ].includes(low);
-    };
-    const myTopics = new Set(
-      ((state.meta && state.meta.topics) || [])
-        .filter((t) => !genericTopic(t))
-        .map((t) => t.toLowerCase())
-    );
-
-    const cards = h('div', { class: 'ol-cards' });
-    for (const item of state.similar) {
+    let items = state.similar.filter(item => !state.language || item.language === state.language);
+    if (!items.length) {
+      state.language = '';
+      items = state.similar;
+    }
+    const nextSize = pageSize(root, state);
+    const offset = state.page * (state.size || nextSize);
+    state.size = nextSize;
+    state.page = Math.min(Math.floor(offset / nextSize), Math.ceil(items.length / nextSize) - 1);
+    toolbar.append(controls(body, state, items));
+    const start = state.page * state.size;
+    const page = items.slice(start, start + state.size);
+    if (state.mode!=='best') body.append(note(MODES.find(row=>row[0]===state.mode)[2]+' · Ranked within the current search results.'));
+    if (state.compare) {
+      const pick=h('button',{class:'ol-mini',text:'Weighted comparison',onclick:()=>OctoWorkspace.open('compare',
+        state.meta.full_name,[state.meta,...page].slice(0,6).map(r=>r.full_name))});
+      body.append(h('div',{class:'ol-notice'},pick,'Choose projects and adjust the criteria in Research.'));
+      body.append(comparison(state, page));
+      return;
+    }
+    const cards = h('div', { class: 'ol-cards', style: '--columns:' + page.length });
+    for (const item of page) {
       const meta = h('span', { class: 'ol-card-meta' });
-      if (item.language) meta.append(langDot(item.language), h('span', { text: item.language }));
-      if (item.language) meta.append(h('span', { class: 'ol-sep', text: '·' }));
-      meta.append(
-        h('span', { class: 'ol-stars', title: `${(item.stargazers_count || 0).toLocaleString()} stars` },
-          svg('starSmall'), h('span', { text: formatCount(item.stargazers_count || 0) }))
-      );
-      if (item.pushed_at) {
-        meta.append(h('span', { class: 'ol-sep', text: '·' }),
-          h('span', { text: `updated ${relTime(item.pushed_at)}` }));
-      }
-
-      // "Why matched": topics this repo shares with the one being viewed.
-      // The row is always rendered (possibly empty) so cards without shared
-      // topics keep the same height as the rest.
-      const shared = (item.topics || [])
-        .filter((t) => !genericTopic(t) && myTopics.has(t.toLowerCase()));
-      const tagsRow = h('span', { class: 'ol-card-tags' },
-        ...shared.slice(0, 2).map((t) => h('span', { class: 'ol-tag', title: t, text: t })));
-      if (shared.length > 2) {
-        tagsRow.append(h('span', {
-          class: 'ol-tag ol-tag-more',
-          title: shared.slice(2).join(', '),
-          text: `+${shared.length - 2}`
-        }));
-      }
-
-      const card = h('a', {
-        class: 'ol-card',
-        href: item.html_url,
-        onclick: (e) => {
-          // Implicit interest signal — never blocks navigation.
-          if (!e.defaultPrevented) void sendFeedback({ action: 'click', repo: item });
+      if (item.language) meta.append(langDot(item.language), h('span', { text: item.language }),
+        h('span', { class: 'ol-sep', text: '·' }));
+      meta.append(h('span', { class: 'ol-stars', title: item.stargazers_count.toLocaleString() + ' stars' },
+        svg('star'), h('span', { text: formatCount(item.stargazers_count) })));
+      if (item.starHistory?.length>1) {
+        const points=item.starHistory;
+        const lo=Math.min(...points),hi=Math.max(...points);
+        const label='Star history · '+points.join(' → ');
+        const trend=h('span',{class:'ol-trend',role:'img','aria-label':label,title:label});
+        for (const n of points) {
+          const bar=h('i');
+          bar.style.height=(3+9*(n-lo)/(hi-lo||1))+'px';
+          trend.append(bar);
         }
-      },
-        h('span', { class: 'ol-card-top' },
-          item.owner_avatar
-            ? h('img', { class: 'ol-avatar', src: avatarUrl(item.owner_avatar), alt: '', loading: 'lazy' })
-            : h('span', { class: 'ol-avatar' }),
-          h('span', { class: 'ol-card-name', text: item.full_name })
-        ),
-        item.description ? h('p', { class: 'ol-card-desc', text: item.description }) : h('p', { class: 'ol-card-desc' }),
-        tagsRow,
-        meta,
-        buildCardActions(item, () => card)
-      );
+        meta.append(trend);
+      }
+      if (item.pushed_at) meta.append(h('span', { class: 'ol-sep', text: '·' }),
+        h('span', { text: 'pushed ' + relTime(item.pushed_at) }));
+      const shared = item.match.topics.length ? item.match.topics : item.match.terms;
+      const tags = h('span', { class: 'ol-card-tags' },
+        ...shared.slice(0, 2).map(text => h('span', { class: 'ol-tag', title: text, text })));
+      if (shared.length > 2) tags.append(h('span', {
+        class: 'ol-tag ol-tag-more', title: shared.slice(2).join(', '), text: '+' + (shared.length - 2)
+      }));
+      if (!shared.length) tags.append(h('span', { class: 'ol-tag ol-tag-more', text: 'Search result' }));
+      const link = h('a', { class: 'ol-link', href: item.html_url,
+        onclick: e => { if (!e.defaultPrevented) void sendFeedback({ action: 'click', repo: item }); }
+      }, h('span', { class: 'ol-card-top' },
+        item.owner_avatar ? h('img', { class: 'ol-avatar', src: avatarUrl(item.owner_avatar), alt: '', loading: 'lazy' }) : null,
+        h('span', { class: 'ol-card-name', title: item.full_name },
+          h('span', { class: 'ol-owner', text: item.full_name.split('/')[0] + '/' }),
+          h('strong', { text: item.full_name.split('/')[1] }))),
+      h('p', { class: 'ol-card-desc', text: item.description }), tags, meta);
+      const card = h('article', { class: 'ol-card' }, link);
+      card.append(buildCardActions(item, card, body, state), matchDetails(item, items[0].match.score));
       cards.append(card);
     }
-    body.replaceChildren(cards);
+    body.append(cards);
+    const visible=page.filter(r=>!state.seen.has(r.full_name));
+    if (visible.length && !root.classList.contains('ol-collapsed')) {
+      visible.forEach(r=>state.seen.add(r.full_name));
+      void chrome.runtime.sendMessage({type:'EXPOSURE',items:visible});
+    }
   }
 
   // Like / hide / "more of…" controls shown on card hover or focus.
-  function buildCardActions(item, getCard) {
-    let liked = !!item.liked;
+  function buildCardActions(item, card, body, state) {
+    const liked = !!item.liked;
+    const focus = '[aria-label="Like ' + item.full_name + '"]';
 
     const likeBtn = h('button', {
+      'aria-pressed': String(liked),
       class: 'ol-actbtn ol-like' + (liked ? ' ol-liked' : ''),
       title: liked ? 'Liked — click to undo' : 'Like: more repos like this',
       'aria-label': `Like ${item.full_name}`,
       onclick: async (e) => {
         e.preventDefault();
         e.stopPropagation();
-        liked = !liked;
-        likeBtn.classList.toggle('ol-liked', liked);
-        likeBtn.title = liked ? 'Liked — click to undo' : 'Like: more repos like this';
-        await sendFeedback({ action: liked ? 'like' : 'unlike', repo: item });
+        const resp = await sendFeedback({ action: liked ? 'unlike' : 'like', repo: item });
+        if (resp?.ok) await rerank(body, state, state.mode, focus);
       }
     }, svg('thumbUp'));
 
@@ -419,20 +576,9 @@
       onclick: async (e) => {
         e.preventDefault();
         e.stopPropagation();
-        await sendFeedback({ action: 'dislike', repo: item });
-        const card = getCard();
-        const pill = h('div', { class: 'ol-card ol-hidden-pill' },
-          h('span', { text: `Hidden ${item.full_name}` }),
-          h('button', {
-            class: 'ol-mini',
-            text: 'Undo',
-            onclick: async () => {
-              await sendFeedback({ action: 'undo_hide', repo: item });
-              await refreshCards();
-            }
-          })
-        );
-        card.replaceWith(pill);
+        if (!(await sendFeedback({ action: 'dislike', repo: item }))?.ok) return;
+        state.hidden = item;
+        await rerank(body, state, state.mode, '.ol-undo');
       }
     }, svg('thumbDown'));
 
@@ -444,17 +590,21 @@
       onclick: (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const card = getCard();
         const open = card.querySelector('.ol-menu');
         if (open) { open.remove(); return; }
-        card.append(buildCardMenu(item));
+        const menu = buildCardMenu(item, body, state);
+        card.append(menu);
+        menu.querySelector('button').focus();
+        menu.addEventListener('keydown', event => {
+          if (event.key === 'Escape') { menu.remove(); menuBtn.focus(); }
+        });
       }
     }, svg('dots'));
 
     return h('span', { class: 'ol-card-actions' }, likeBtn, hideBtn, menuBtn);
   }
 
-  function buildCardMenu(item) {
+  function buildCardMenu(item, body, state) {
     const owner = item.full_name.split('/')[0];
     const entries = [{ label: 'More like this repo', payload: { action: 'more_like_repo', repo: item } }];
     for (const t of (item.topics || []).slice(0, 2)) {
@@ -466,6 +616,10 @@
     entries.push({ label: `More from ${owner}`, payload: { action: 'more_owner', owner } });
 
     const menu = h('div', { class: 'ol-menu', role: 'menu' });
+    menu.append(h('button',{class:'ol-menu-item',role:'menuitem',text:'Research this repository',
+      onclick:()=>OctoWorkspace.open('overview',item.full_name,[state.meta.full_name,item.full_name])}));
+    menu.append(h('button',{class:'ol-menu-item',role:'menuitem',text:'Compare with current',
+      onclick:()=>OctoWorkspace.open('compare',state.meta.full_name,[state.meta.full_name,item.full_name])}));
     for (const { label, payload } of entries) {
       const itemBtn = h('button', {
         class: 'ol-menu-item',
@@ -474,9 +628,9 @@
         onclick: async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          await sendFeedback(payload);
-          itemBtn.textContent = `✓ ${label}`;
-          setTimeout(() => menu.remove(), 500);
+          if ((await sendFeedback(payload))?.ok) {
+            await rerank(body, state, state.mode, '.ol-modes');
+          }
         }
       });
       menu.append(itemBtn);
@@ -522,7 +676,7 @@
 
     if (settings.showClone && meta) {
       const clone = h('span', { class: 'ol-foot-group' },
-        h('span', { class: 'ol-foot-label', text: 'Clone:' }));
+        h('span', { class: 'ol-foot-label', text: 'Clone' }));
       const commands = [
         { label: 'HTTPS', cmd: `git clone ${meta.clone_url}` },
         { label: 'SSH', cmd: `git clone ${meta.ssh_url}` },
@@ -562,7 +716,7 @@
     if (settings.showOpenIn) {
       const slug = `${target.owner}/${target.repo}`;
       const open = h('span', { class: 'ol-foot-group' },
-        h('span', { class: 'ol-foot-label', text: 'Open in:' }));
+        h('span', { class: 'ol-foot-label', text: 'Open in' }));
       const editors = [
         { label: 'github.dev', url: `https://github.dev/${slug}` },
         { label: 'vscode.dev', url: `https://vscode.dev/github/${slug}` },
@@ -583,10 +737,7 @@
       return;
     }
     foot.style.display = '';
-    groups.forEach((g, i) => {
-      if (i > 0) foot.append(h('span', { class: 'ol-foot-div', text: '|' }));
-      foot.append(g);
-    });
+    foot.append(...groups);
   }
 
   function renderError(body, error) {
@@ -646,12 +797,14 @@
     removePanel();
     const state = {
       meta: null, similar: null, similarError: null, resetAt: null,
+      key, seen:new Set(), mode: 'best', page: 0, language: '', compare: false, revision: 0, hidden: null,
       bookmarked: false, collapsed,
       title: localSettings.showSimilar !== false ? 'Similar repositories' : 'OctoLens'
     };
     const { root, body, foot } = buildShell(target, state);
     renderSkeleton(body);
     foot.style.display = 'none';
+    if (!mount.matches('.repository-content')) root.classList.add('ol-wide-layout');
     mount.prepend(root);
 
     let resp = null;
@@ -678,6 +831,7 @@
       meta: resp.meta,
       similar: resp.similar,
       similarError: resp.similarError,
+      partial: resp.partial,
       resetAt: resp.resetAt,
       bookmarked: resp.bookmarked,
       hasToken: resp.hasToken,
@@ -690,6 +844,10 @@
     if (noteBtn) noteBtn.classList.toggle('ol-has-note', !!state.note);
     if (resp.settings.showSimilar) {
       renderCards(body, state);
+      panelObserver = new ResizeObserver(() => {
+        if (root.isConnected && state.size && state.size !== pageSize(root, state)) renderCards(body, state);
+      });
+      panelObserver.observe(root);
     } else {
       body.style.display = 'none';
     }

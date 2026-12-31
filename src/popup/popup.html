@@ -7,50 +7,73 @@
 </head>
 <body>
   <header>
-    <img src="../../icons/icon-32.png" alt="" width="20" height="20">
+    <span class="ol-mark" aria-hidden="true"></span>
     <h1>OctoLens</h1>
+    <a class="ghost-btn" href="../research/index.html#library" target="_blank" rel="noopener">Research</a>
     <span id="rate" class="rate" title="GitHub API quota remaining"></span>
   </header>
 
-  <nav id="tabs">
-    <button class="tab" data-tab="search">Search</button>
-    <button class="tab" data-tab="bookmarks">Saved</button>
-    <button class="tab" data-tab="recent">Recent</button>
-    <button class="tab" data-tab="notes">Notes</button>
-    <button class="tab" data-tab="settings">Settings</button>
+  <nav id="tabs" role="tablist" aria-label="OctoLens workspace">
+    <button class="tab" data-tab="search"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l4 4 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0"/></svg>Search</button>
+    <button class="tab" data-tab="bookmarks"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-5z"/></svg>Saved</button>
+    <button class="tab" data-tab="recent"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6 M3 10a9 9 0 1 1 1 7 M12 7v5l4 2"/></svg>Recent</button>
+    <button class="tab" data-tab="notes"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14q1 0 1 1v12l-5 5H5q-1 0-1-1V4q0-1 1-1z M15 21v-5h5 M8 8h8 M8 12h5"/></svg>Notes</button>
+    <button class="tab" data-tab="settings"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg>Settings</button>
   </nav>
 
   <main>
     <section id="tab-search" class="tab-page">
-      <input type="search" id="search-input" aria-label="Search GitHub repositories" placeholder="Search GitHub repositories…" autocomplete="off">
-      <p id="search-status" class="hint"></p>
+      <div class="query"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l4 4 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0"/></svg><input type="search" id="search-input" aria-label="Search GitHub repositories" placeholder="Search GitHub repositories…" autocomplete="off"></div>
+      <div id="start">
+        <h2>Try a search</h2>
+        <div class="suggestions">
+          <button data-query="topic:developer-tools">Developer tools</button>
+          <button data-query="topic:local-first">Local-first</button>
+          <button data-query="topic:machine-learning">Machine learning</button>
+        </div>
+        <div id="resume">
+          <h2>Recently viewed</h2>
+          <ul id="resume-list" class="repo-list"></ul>
+        </div>
+        <div id="welcome" class="empty">
+          <strong>Start exploring GitHub</strong>
+          Open a public repository to see alternatives. Your recent visits will appear here.
+        </div>
+      </div>
+      <p id="search-status" class="hint" role="status"></p>
       <ul id="search-list" class="repo-list"></ul>
     </section>
 
     <section id="tab-bookmarks" class="tab-page">
+      <div class="query"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l4 4 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0"/></svg><input type="search" class="local-filter" aria-label="Filter saved repositories" placeholder="Filter saved repositories…" autocomplete="off"></div>
+      <p class="hint filter-status" role="status"></p>
       <ul id="bookmark-list" class="repo-list"></ul>
-      <p id="bookmark-empty" class="empty">No bookmarks yet.<br>Click the ☆ in the OctoLens panel on any repo page.</p>
+      <p id="bookmark-empty" class="empty"><strong>No saved repositories</strong>Use the star in OctoLens to save a repository here.</p>
     </section>
 
     <section id="tab-recent" class="tab-page">
+      <div class="query"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l4 4 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0"/></svg><input type="search" class="local-filter" aria-label="Filter recent visits" placeholder="Filter recent visits…" autocomplete="off"></div>
+      <p class="hint filter-status" role="status"></p>
       <ul id="recent-list" class="repo-list"></ul>
-      <p id="recent-empty" class="empty">No history yet.<br>Repos you visit on GitHub will show up here.</p>
+      <p id="recent-empty" class="empty"><strong>No recent visits</strong>Repositories you visit on GitHub will appear here.</p>
       <button id="clear-recent" class="ghost-btn">Clear history</button>
     </section>
 
     <section id="tab-notes" class="tab-page">
+      <div class="query"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l4 4 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0"/></svg><input type="search" class="local-filter" aria-label="Filter your notes" placeholder="Filter your notes…" autocomplete="off"></div>
+      <p class="hint filter-status" role="status"></p>
       <ul id="note-list" class="repo-list"></ul>
-      <p id="notes-empty" class="empty">No notes yet.<br>Use the 📝 button in the OctoLens strip on any repo page.</p>
+      <p id="notes-empty" class="empty"><strong>No notes yet</strong>Open the note editor in OctoLens on a repository page.</p>
     </section>
 
     <section id="tab-settings" class="tab-page">
       <h2>Features</h2>
       <label class="row"><input type="checkbox" id="showSimilar"> Similar repositories panel</label>
-      <label class="row"><input type="checkbox" id="showStats"> Repo stats chips</label>
-      <label class="row"><input type="checkbox" id="showClone"> Copy-clone shortcuts</label>
-      <label class="row"><input type="checkbox" id="showOpenIn"> "Open in" editor links</label>
-      <label class="row"><input type="checkbox" id="showHovercards"> Repo hovercards on links</label>
-      <label class="row"><input type="checkbox" id="personalize"> Personalized ranking (likes, "more of…")</label>
+      <label class="row"><input type="checkbox" id="showStats"> Repository statistics</label>
+      <label class="row"><input type="checkbox" id="showClone"> Clone shortcuts</label>
+      <label class="row"><input type="checkbox" id="showOpenIn"> Editor links</label>
+      <label class="row"><input type="checkbox" id="showHovercards"> Repository previews</label>
+      <label class="row"><input type="checkbox" id="personalize"> Personalized ranking</label>
 
       <h2>Your interests</h2>
       <div id="pref-chips" class="pref-chips"></div>
@@ -70,7 +93,7 @@
         privilege needed for public repositories. Stored only on this device.
         <a href="https://github.com/settings/tokens" target="_blank" rel="noopener">Create one</a>
       </p>
-      <p id="token-status" class="status"></p>
+      <p id="token-status" class="status" role="status"></p>
 
       <h2>Backup &amp; restore</h2>
       <div class="actions data-actions">
@@ -78,7 +101,7 @@
         <button id="import-data" class="ghost-btn">Import data</button>
         <input id="import-file" type="file" accept="application/json,.json" hidden>
       </div>
-      <p class="hint">Move your bookmarks, history, notes, interests and feature settings between browsers. Backups never include your GitHub token or API cache. Import replaces this local data after confirmation.</p>
+      <p class="hint">Move your bookmarks, history, notes, interests, collections, annotations, watchlist, sessions, weights and settings between browsers. Backups never include your GitHub token or API cache. Import replaces this local data after confirmation.</p>
       <p id="data-status" class="status" role="status" aria-live="polite"></p>
 
       <h2>Cache</h2>
@@ -92,9 +115,9 @@
       <p class="hint">
         OctoLens keeps your bookmarks, recent repositories, notes, preferences,
         settings and optional token on this device. Repository context and search
-        queries are sent directly to GitHub's API; the optional token is sent only
+        queries go directly to GitHub. Optional Ollama requests go to your local server. The token is sent only
         to <code>api.github.com</code>. No OctoLens server, analytics, ads or data sale.
-        <a id="privacy-link" href="#">Read the privacy policy</a>.
+        <a id="privacy-link" href="https://github.com/dataswarmproject/octolens/blob/main/PRIVACY.md">Read the privacy policy</a>.
       </p>
     </section>
   </main>
@@ -102,13 +125,10 @@
   <footer>
     <span id="version"></span>
     <span class="foot-sep">·</span>
-    <a id="repo-link" href="#">GitHub ↗</a>
+    <a id="repo-link" href="https://github.com/dataswarmproject/octolens">GitHub ↗</a>
     <span class="foot-sep">·</span>
-    <a id="footer-privacy-link" href="#">Privacy ↗</a>
-    <span class="foot-sep">·</span>
-    <span>AGPL-3.0</span>
-    <span class="foot-sep">·</span>
-    <span title="Collapse/expand the strip on any repo page">Alt+Shift+O</span>
+    <a id="footer-privacy-link" href="https://github.com/dataswarmproject/octolens/blob/main/PRIVACY.md">Privacy ↗</a>
+    <kbd title="Collapse or expand OctoLens on a repository page">Alt+Shift+O</kbd>
   </footer>
 
   <script src="popup.js"></script>

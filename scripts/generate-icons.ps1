@@ -1,113 +1,37 @@
-# Generates OctoLens extension icons (16/32/48/128 px PNGs).
-# Brand: dark slate gradient square, blue lens with glass fill and highlight,
-# and a small "discovery" sparkle. Renders a 512px master with GDI+ then
-# downscales with high-quality bicubic.
-
+# A flat eight-sided lens with a central four-point discovery mark.
+# The toolbar uses a neutral gray so the silhouette works on both backgrounds.
+$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-
 $root = Split-Path -Parent $PSScriptRoot
-$outDir = Join-Path $root 'icons'
-New-Item -ItemType Directory -Force $outDir | Out-Null
+$outer = 'M10 1 L22 1 L31 10 L31 22 L22 31 L10 31 L1 22 L1 10 Z'
+$center = 'M16 9 L18 14 L23 16 L18 18 L16 23 L14 18 L9 16 L14 14 Z'
+$path = "$outer M16 6 A10 10 0 1 0 16 26 A10 10 0 1 0 16 6 Z $center"
+$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="' + $path + '"/></svg>'
+$svg | Set-Content -Encoding ascii -LiteralPath (Join-Path $root 'assets/logo.svg')
+$svg | Set-Content -Encoding ascii -LiteralPath (Join-Path $root 'icons/mark.svg')
 
-function New-RoundRectPath($x, $y, $w, $h, $r) {
-    $p = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $d = 2 * $r
-    $p.AddArc($x, $y, $d, $d, 180, 90)
-    $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
-    $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
-    $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
-    $p.CloseFigure()
-    return $p
+function Get-OctoPolygon([string]$data) {
+    $numbers = [regex]::Matches($data, '\d+')
+    for ($i = 0; $i -lt $numbers.Count; $i += 2) {
+        [System.Drawing.PointF]::new([float]$numbers[$i].Value, [float]$numbers[$i+1].Value)
+    }
 }
-
-function New-SparklePath($cx, $cy, $r) {
-    # 4-point star: long vertical/horizontal spikes with a pinched waist.
-    $p = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $w = $r * 0.28
-    $pts = @(
-        (New-Object System.Drawing.PointF($cx, ($cy - $r))),
-        (New-Object System.Drawing.PointF(($cx + $w), ($cy - $w))),
-        (New-Object System.Drawing.PointF(($cx + $r), $cy)),
-        (New-Object System.Drawing.PointF(($cx + $w), ($cy + $w))),
-        (New-Object System.Drawing.PointF($cx, ($cy + $r))),
-        (New-Object System.Drawing.PointF(($cx - $w), ($cy + $w))),
-        (New-Object System.Drawing.PointF(($cx - $r), $cy)),
-        (New-Object System.Drawing.PointF(($cx - $w), ($cy - $w)))
-    )
-    $p.AddPolygon($pts)
-    return $p
+$geometry = [System.Drawing.Drawing2D.GraphicsPath]::new()
+$geometry.AddPolygon([System.Drawing.PointF[]](Get-OctoPolygon $outer))
+$geometry.AddEllipse(6, 6, 20, 20)
+$geometry.AddPolygon([System.Drawing.PointF[]](Get-OctoPolygon $center))
+$brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(116,116,116))
+foreach ($size in 16,32,48,128,512) {
+    $image = [System.Drawing.Bitmap]::new($size, $size)
+    $graphics = [System.Drawing.Graphics]::FromImage($image)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+    $graphics.ScaleTransform($size / 32.0, $size / 32.0)
+    $graphics.FillPath($brush,$geometry)
+    $graphics.Dispose()
+    $image.Save((Join-Path $root "icons/icon-$size.png"),[System.Drawing.Imaging.ImageFormat]::Png)
+    $image.Dispose()
 }
-
-$master = 512
-$bmp = New-Object System.Drawing.Bitmap($master, $master)
-$g = [System.Drawing.Graphics]::FromImage($bmp)
-$g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-$g.Clear([System.Drawing.Color]::Transparent)
-
-# Background: dark slate vertical gradient rounded square
-$bgPath = New-RoundRectPath 8 8 496 496 112
-$bgRect = New-Object System.Drawing.Rectangle(8, 8, 496, 496)
-$bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
-    $bgRect,
-    [System.Drawing.ColorTranslator]::FromHtml('#1c2431'),
-    [System.Drawing.ColorTranslator]::FromHtml('#0d1117'),
-    [System.Drawing.Drawing2D.LinearGradientMode]::Vertical)
-$g.FillPath($bgBrush, $bgPath)
-
-# Subtle inner border highlight
-$edgePen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(46, 255, 255, 255), 6)
-$edgePath = New-RoundRectPath 12 12 488 488 108
-$g.DrawPath($edgePen, $edgePath)
-
-# Lens glass: translucent blue fill
-$glassBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(66, 88, 166, 255))
-$g.FillEllipse($glassBrush, 112, 112, 232, 232)
-
-# Lens ring + handle in GitHub blue
-$pen = New-Object System.Drawing.Pen([System.Drawing.ColorTranslator]::FromHtml('#4493f8'), 52)
-$pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-$pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-$g.DrawEllipse($pen, 112, 112, 232, 232)
-$g.DrawLine($pen, 318, 318, 408, 408)
-
-# Ring highlight: brighter arc top-left for depth
-$hlRing = New-Object System.Drawing.Pen([System.Drawing.ColorTranslator]::FromHtml('#79c0ff'), 52)
-$hlRing.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-$hlRing.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-$g.DrawArc($hlRing, 112, 112, 232, 232, 170, 120)
-
-# Glass highlight arc
-$hlPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(210, 255, 255, 255), 20)
-$hlPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-$hlPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-$g.DrawArc($hlPen, 156, 156, 148, 148, 195, 52)
-
-# Discovery sparkle top-right
-$sparkBrush = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml('#79c0ff'))
-$spark = New-SparklePath 408 118 44
-$g.FillPath($sparkBrush, $spark)
-$sparkSmall = New-SparklePath 448 190 20
-$g.FillPath($sparkBrush, $sparkSmall)
-
-$g.Dispose()
-
-foreach ($size in 16, 32, 48, 128) {
-    $small = New-Object System.Drawing.Bitmap($size, $size)
-    $sg = [System.Drawing.Graphics]::FromImage($small)
-    $sg.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-    $sg.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $sg.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-    $sg.DrawImage($bmp, 0, 0, $size, $size)
-    $sg.Dispose()
-    $file = Join-Path $outDir "icon-$size.png"
-    $small.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
-    Write-Host "Created $file (${size}x${size})"
-    $small.Dispose()
-}
-
-# 512 master for store listings / social
-$masterFile = Join-Path $outDir 'icon-512.png'
-$bmp.Save($masterFile, [System.Drawing.Imaging.ImageFormat]::Png)
-Write-Host "Created $masterFile (512x512)"
-$bmp.Dispose()
-Write-Host 'Done.'
+$brush.Dispose()
+$geometry.Dispose()
+Copy-Item -LiteralPath (Join-Path $root 'icons/icon-128.png') -Destination (Join-Path $root 'store/assets/store-icon-128.png')

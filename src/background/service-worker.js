@@ -1,14 +1,18 @@
 // OctoLens service worker: GitHub API access, caching, bookmarks, settings.
 // All state lives in chrome.storage — the worker itself is ephemeral.
 
+importScripts('../research/model.js');
+importScripts('ranking.js');
+importScripts('research.js');
+
 const API = 'https://api.github.com';
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12h
 const MAX_CACHE_ENTRIES = 300;
 const MAX_BOOKMARKS = 200;
 const MAX_NOTES = 200;
 const MAX_SEARCHES_PER_REQUEST = 2;
-const MAX_IMPORT_BYTES = 1_000_000;
-const DATA_SCHEMA_VERSION = 1;
+const MAX_IMPORT_BYTES = 4_000_000;
+const DATA_SCHEMA_VERSION = 2;
 
 const MAX_RECENT = 50;
 
@@ -25,7 +29,7 @@ const DEFAULT_SETTINGS = {
 // How many merged search candidates to keep per repo. The pool is cached
 // raw and re-ranked with the user's current preferences on every render,
 // so feedback changes results instantly without extra API calls.
-const CANDIDATE_POOL = 18;
+const CANDIDATE_POOL = 32;
 
 const HOMEPAGE = 'https://github.com/dataswarmproject/octolens';
 
@@ -65,29 +69,44 @@ async function getSettings() {
 async function cacheGet(key) {
   const wrapped = (await chrome.storage.local.get(key))[key];
   if (!wrapped || typeof wrapped.t !== 'number') return null;
-  if (Date.now() - wrapped.t > CACHE_TTL_MS) {
+  if (Date.now() - wrapped.t > (wrapped.ttl ?? CACHE_TTL_MS)) {
     await chrome.storage.local.remove(key);
     return null;
   }
   return wrapped.v;
 }
 
-async function cacheSet(key, value) {
-  await chrome.storage.local.set({ [key]: { t: Date.now(), v: value } });
-  const { cacheIndex = [] } = await chrome.storage.local.get('cacheIndex');
-  const index = cacheIndex.filter((e) => e.k !== key);
-  index.push({ k: key, t: Date.now() });
-  if (index.length > MAX_CACHE_ENTRIES) {
-    index.sort((a, b) => a.t - b.t);
-    const evicted = index.splice(0, index.length - MAX_CACHE_ENTRIES);
-    await chrome.storage.local.remove(evicted.map((e) => e.k));
-  }
-  await chrome.storage.local.set({ cacheIndex: index });
+// Serialize index mutations across tabs. Evict before writing to leave room
+// for the user's library and avoid turning successful searches into errors.
+let cacheQueue = Promise.resolve();
+function cacheSet(key, value, ttl = CACHE_TTL_MS) {
+  cacheQueue = cacheQueue.then(async () => {
+    const t = Date.now();
+    const entry = { t, ttl, v: value };
+    const bytes = new TextEncoder().encode(JSON.stringify(entry)).length + key.length;
+    const { cacheIndex = [] } = await chrome.storage.local.get('cacheIndex');
+    const index = cacheIndex.filter(e => e.k !== key);
+    let total = index.reduce((sum, e) => sum + (e.bytes || 16384), bytes);
+    const evicted = [];
+    while (index.length && (index.length >= MAX_CACHE_ENTRIES || total > 3 * 1024 * 1024)) {
+      const old = index.shift();
+      total -= old.bytes || 16384;
+      evicted.push(old.k);
+    }
+    if (evicted.length) await chrome.storage.local.remove(evicted);
+    index.push({ k: key, t, bytes });
+    await chrome.storage.local.set({ [key]: entry, cacheIndex: index });
+  }).catch(() => { /* storage full: serve this request uncached */ });
+  return cacheQueue;
 }
 
-async function clearCache() {
-  const { cacheIndex = [] } = await chrome.storage.local.get('cacheIndex');
-  await chrome.storage.local.remove([...cacheIndex.map((e) => e.k), 'cacheIndex']);
+function clearCache() {
+  const task = cacheQueue.then(async () => {
+    const { cacheIndex = [] } = await chrome.storage.local.get('cacheIndex');
+    await chrome.storage.local.remove([...cacheIndex.map(e => e.k), 'cacheIndex']);
+  });
+  cacheQueue = task.catch(() => {});
+  return task;
 }
 
 // ---------------------------------------------------------------- data portability
@@ -114,7 +133,7 @@ function safeTimestamp(value) {
 }
 
 function isRepoName(value) {
-  return typeof value === 'string' &&
+  return typeof value === 'string' && !/\/\.{1,2}$/.test(value) &&
     /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/.test(value);
 }
 
@@ -132,6 +151,7 @@ function sanitizeRepoList(value, limit, timestampField) {
       full_name: fullName,
       html_url: `https://github.com/${fullName}`,
       description: safeString(item.description, 500),
+      topics: Array.isArray(item.topics) ? item.topics.map(t=>safeString(t,60)).filter(Boolean).slice(0,20) : [],
       language: safeString(item.language, 100),
       stargazers_count: safeNonNegativeInteger(item.stargazers_count),
       [timestampField]: safeTimestamp(item[timestampField])
@@ -208,9 +228,14 @@ function portableSettings(value) {
   return settings;
 }
 
+function portableWeights(value) {
+  const out={...Research.defaults};
+  for(const key of Object.keys(out)) if(Number.isFinite(value?.[key])) out[key]=Math.max(0,Math.min(50,value[key]));
+  return out;
+}
 async function exportData() {
   const stored = await chrome.storage.local.get([
-    'bookmarks', 'recent', 'notes', 'prefs', 'settings'
+    'bookmarks', 'recent', 'notes', 'prefs', 'settings', 'researchData', 'comparisonWeights'
   ]);
   return {
     ok: true,
@@ -225,6 +250,8 @@ async function exportData() {
         prefs: stored.prefs || {
           topics: {}, languages: {}, owners: {}, likedRepos: {}, hiddenRepos: {}
         },
+        research: portableResearch(stored.researchData),
+        comparisonWeights: portableWeights(stored.comparisonWeights),
         settings: portableSettings(stored.settings || {})
       }
     }
@@ -240,7 +267,7 @@ async function importData(importDocument) {
   }
   if (!serialized || serialized.length > MAX_IMPORT_BYTES ||
       !isRecord(importDocument) || importDocument.app !== 'OctoLens' ||
-      importDocument.schemaVersion !== DATA_SCHEMA_VERSION ||
+      ![1, DATA_SCHEMA_VERSION].includes(importDocument.schemaVersion) ||
       !isRecord(importDocument.data)) {
     throw { code: 'invalid_import' };
   }
@@ -253,6 +280,10 @@ async function importData(importDocument) {
     prefs: sanitizePrefs(data.prefs),
     settings: portableSettings(data.settings)
   };
+  if (importDocument.schemaVersion===2) {
+    sanitized.researchData=portableResearch(data.research);
+    sanitized.comparisonWeights=portableWeights(data.comparisonWeights);
+  }
   const currentSettings = await getSettings();
   sanitized.settings.token = currentSettings.token;
   await chrome.storage.local.set(sanitized);
@@ -269,7 +300,7 @@ async function importData(importDocument) {
 // ---------------------------------------------------------------- GitHub API
 
 function ghFetch(path, token) {
-  const key = `${token ? 't' : 'a'}:${path}`;
+  const key = JSON.stringify([token, path]);
   if (inflight.has(key)) return inflight.get(key);
   const p = ghFetchRaw(path, token).finally(() => inflight.delete(key));
   inflight.set(key, p);
@@ -300,7 +331,7 @@ async function ghFetchRaw(path, token) {
   if (rate.limit > 0) {
     const bucket = path.startsWith('/search') ? 'search' : 'core';
     const { rateInfo = {} } = await chrome.storage.session.get('rateInfo');
-    rateInfo[bucket] = rate;
+    rateInfo[bucket] = { ...rate, authenticated: !!token };
     await chrome.storage.session.set({ rateInfo });
   }
 
@@ -314,6 +345,7 @@ async function ghFetchRaw(path, token) {
 }
 
 function slimRepo(r) {
+  if (r.private || r.visibility === 'internal') throw { code: 'not_found' };
   return {
     full_name: r.full_name,
     html_url: r.html_url,
@@ -347,153 +379,58 @@ function slimSearchItem(r) {
     topics: r.topics || [],
     stargazers_count: r.stargazers_count || 0,
     owner_avatar: r.owner ? r.owner.avatar_url : '',
-    pushed_at: r.pushed_at
+    pushed_at: r.pushed_at,
+    created_at: r.created_at,
+    size: r.size ?? null,
+    forks_count: r.forks_count || 0,
+    license: r.license?.spdx_id === 'NOASSERTION' ? null : r.license?.spdx_id || null
   };
 }
 
 // ---------------------------------------------------------------- similar repos
 
-const STOP_WORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'for', 'of', 'in', 'on', 'with', 'to', 'is',
-  'your', 'my', 'this', 'that', 'app', 'tool', 'library', 'framework',
-  'plugin', 'awesome', 'simple', 'fast', 'lightweight', 'modern', 'open',
-  'source', 'based', 'using', 'made', 'built', 'repo', 'repository', 'project'
-]);
-
-function keywordCandidates(meta) {
-  const name = meta.full_name.split('/')[1] || '';
-  const nameWords = name
-    .split(/[-_.\s]+/)
-    .filter((w) => w.length > 2 && !STOP_WORDS.has(w.toLowerCase()));
-  const descWords = (meta.description || '')
-    .split(/\s+/)
-    .map((w) => w.replace(/[^\w#+.-]/g, ''))
-    .filter((w) => w.length > 3 && !STOP_WORDS.has(w.toLowerCase()))
-    .slice(0, 3);
-  const seen = new Set();
-  const out = [];
-  for (const w of [...nameWords, ...descWords]) {
-    const k = w.toLowerCase();
-    if (!seen.has(k)) {
-      seen.add(k);
-      out.push(w);
-    }
-  }
-  return out.slice(0, 3);
-}
-
-// Topics that say nothing about what a repo actually is. Using them in
-// queries (or counting them as overlap) produces junk matches.
-const GENERIC_TOPICS = new Set([
-  'good-first-issue', 'help-wanted', 'beginner-friendly', 'first-timers-only',
-  'up-for-grabs', 'open-source', 'opensource', 'oss', 'community', 'free',
-  'awesome', 'awesome-list', 'resources', 'education', 'tutorial', 'examples'
-]);
-
-function isGenericTopic(t) {
-  const low = t.toLowerCase();
-  return GENERIC_TOPICS.has(low) || low.startsWith('hacktoberfest');
-}
-
-// GitHub returns topics alphabetically, which is meaningless. Rank them by
-// how specific they look: topics echoed in the repo's own name/description
-// first, then multi-word (more specific) topics. Topics the user has shown
-// interest in get a further boost.
-function rankTopics(meta, prefs) {
-  const text = `${(meta.full_name || '').split('/')[1] || ''} ${meta.description || ''}`.toLowerCase();
-  const prefTopics = (prefs && prefs.topics) || {};
-  return (meta.topics || [])
-    .filter((t) => !isGenericTopic(t))
-    .map((t) => {
-      const low = t.toLowerCase();
-      const words = low.split('-');
-      // Full-ratio matching: "react-context" only half-matches a repo about
-      // "react", so plain "react" outranks it. Prevents niche compound
-      // topics from hijacking the query.
-      const matched = words.filter((w) => w.length > 2 && text.includes(w)).length;
-      const ratio = matched / words.length;
-      return { t, score: ratio * 3 + Math.min(words.length, 3) * 0.5 + (prefTopics[low] || 0) * 0.5 };
-    })
-    .sort((a, b) => b.score - a.score)
-    .map((x) => x.t);
-}
-
-// Ordered list of search queries, most specific first. We stop as soon as we
-// have enough results or hit MAX_SEARCHES_PER_REQUEST.
-function buildQueries(meta, prefs) {
-  const topics = rankTopics(meta, prefs).slice(0, 3);
-  const lang = meta.language ? ` language:"${meta.language}"` : '';
-  const queries = [];
-  if (topics.length >= 2) {
-    queries.push(`topic:${topics[0]} topic:${topics[1]} archived:false`);
-  }
-  if (topics.length >= 1) {
-    queries.push(`topic:${topics[0]}${lang} archived:false`);
-  }
-  const kw = keywordCandidates(meta);
-  if (kw.length) {
-    queries.push(`${kw.join(' ')}${lang} in:name,description archived:false`);
-  }
-  return queries;
-}
-
-// Relevance = topical overlap first, popularity second. Raw star-sorting
-// surfaces "famous in the same language" repos; this surfaces actual peers.
-function relevanceScore(meta, item) {
-  const mine = new Set(
-    (meta.topics || []).filter((t) => !isGenericTopic(t)).map((t) => t.toLowerCase())
-  );
-  const shared = (item.topics || [])
-    .filter((t) => !isGenericTopic(t) && mine.has(t.toLowerCase())).length;
-  const langMatch = meta.language && item.language === meta.language ? 1.5 : 0;
-  // Overlap capped so topic-stuffed repos can't run away; stars weighted so
-  // well-known peers beat obscure ones with identical tags.
-  return Math.min(shared, 3) * 3.5 + langMatch +
-    Math.log10((item.stargazers_count || 0) + 1) * 1.5;
-}
-
-// Collects an UNRANKED candidate pool. Ranking happens at serve time with
-// the user's current preferences (rankSimilar), so cached pools stay valid
-// as preferences evolve.
-async function findSimilarCandidates(meta, token, prefs) {
+// Keep search positions, never the user's preferences, in the cached pool.
+async function findSimilarCandidates(meta, token) {
   const self = meta.full_name.toLowerCase();
   const found = new Map();
-  let searches = 0;
-
-  for (const q of buildQueries(meta, prefs)) {
-    if (searches >= MAX_SEARCHES_PER_REQUEST || found.size >= CANDIDATE_POOL) break;
-    searches++;
-    const data = await ghFetch(
-      `/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=12`,
-      token
-    );
-    for (const item of data.items || []) {
-      const key = item.full_name.toLowerCase();
-      if (key === self || found.has(key)) continue;
-      found.set(key, slimSearchItem(item));
+  const queries = buildQueries(meta);
+  const keywordsOnly = !topicSet(meta).size;
+  if (queries.length && meta.language && keywordsOnly) {
+    queries.push(queries[0].replace(' language:"' + meta.language + '"', ''));
+  }
+  let partial = null;
+  let resetAt = null;
+  for (const q of queries.slice(0, MAX_SEARCHES_PER_REQUEST)) {
+    if (keywordsOnly && found.size >= 6) break;
+    const { rateInfo = {} } = await chrome.storage.session.get('rateInfo');
+    const budget = rateInfo.search;
+    if (budget?.remaining === 0 && budget.authenticated === !!token && budget.resetAt > Date.now()) {
+      partial = 'rate_limit';
+      resetAt = budget.resetAt;
+      break;
+    }
+    try {
+      const data = await ghFetch(
+        '/search/repositories?q=' + encodeURIComponent(q) + '&per_page=' + CANDIDATE_POOL / 2, token
+      );
+      if (data.incomplete_results) partial = 'incomplete';
+      const seen = new Set();
+      for (const [i, item] of (data.items || []).slice(0, CANDIDATE_POOL / 2).entries()) {
+        if (!isRepoName(item.full_name) || item.private || item.visibility === 'internal' ||
+            item.archived || item.disabled || item.fork) continue;
+        const key = item.full_name.toLowerCase();
+        if (key === self || seen.has(key)) continue;
+        if (!found.has(key)) found.set(key, { ...slimSearchItem(item), ranks: [] });
+        found.get(key).ranks.push(i + 1);
+        seen.add(key);
+      }
+    } catch (e) {
+      partial = e?.code || 'unknown';
+      resetAt = e?.resetAt || null;
+      if (['rate_limit', 'bad_token', 'http_403', 'http_429'].includes(partial)) break;
     }
   }
-  return [...found.values()].slice(0, CANDIDATE_POOL);
-}
-
-function rankSimilar(meta, candidates, prefs, personalize) {
-  const hidden = (prefs && prefs.hiddenRepos) || {};
-  const liked = (prefs && prefs.likedRepos) || {};
-  let pool = (candidates || []).filter((c) => !hidden[c.full_name.toLowerCase()]);
-
-  // Quality floor: prefer established repos when the pool allows it.
-  const solid = pool.filter((c) => (c.stargazers_count || 0) >= 100);
-  if (solid.length >= 6) pool = solid;
-
-  return pool
-    .map((c) => ({
-      ...c,
-      liked: !!liked[c.full_name.toLowerCase()],
-      _score: relevanceScore(meta, c) + (personalize ? personalScore(prefs, c) : 0)
-    }))
-    .sort((a, b) => b._score - a._score)
-    .slice(0, 6)
-    .map(({ _score, ...c }) => c);
+  return { items: [...found.values()], partial, resetAt };
 }
 
 // ---------------------------------------------------------------- preference profile
@@ -512,8 +449,8 @@ async function getPrefs() {
 }
 
 function bump(map, key, delta) {
-  if (!key) return;
-  const next = (map[key] || 0) + delta;
+  if (!isSafePreferenceKey(key)) return;
+  const next = (Object.hasOwn(map, key) ? map[key] : 0) + delta;
   const clamped = Math.max(-MAX_WEIGHT, Math.min(MAX_WEIGHT, next));
   if (Math.abs(clamped) < 0.05) delete map[key];
   else map[key] = Math.round(clamped * 100) / 100;
@@ -524,22 +461,30 @@ function ownerOf(fullName) {
 }
 
 function repoTopicsFor(repo) {
-  return ((repo && repo.topics) || [])
-    .filter((t) => !isGenericTopic(t))
-    .map((t) => t.toLowerCase())
-    .slice(0, 6);
+  return [...topicSet(repo)].slice(0, 6);
 }
 
 function personalScore(prefs, item) {
+  const weight = (map, k) => Object.hasOwn(map, k) ? map[k] : 0;
   let s = 0;
-  for (const t of repoTopicsFor(item)) s += (prefs.topics[t] || 0) * 1.0;
-  if (item.language) s += (prefs.languages[item.language] || 0) * 0.6;
-  s += (prefs.owners[ownerOf(item.full_name)] || 0) * 0.7;
+  for (const t of repoTopicsFor(item)) s += weight(prefs.topics, t);
+  if (item.language) s += weight(prefs.languages, item.language) * 0.6;
+  s += weight(prefs.owners, ownerOf(item.full_name)) * 0.7;
   if (prefs.likedRepos[String(item.full_name).toLowerCase()]) s += 0.5;
   return s;
 }
 
-async function prefFeedback(msg) {
+let feedbackQueue = Promise.resolve();
+function prefFeedback(msg) {
+  const task = feedbackQueue.then(() => applyFeedback(msg));
+  feedbackQueue = task.catch(() => {});
+  return task;
+}
+
+async function applyFeedback(msg) {
+  if (['click', 'bookmark'].includes(msg.action) && !(await getSettings()).personalize) {
+    return { ok: true };
+  }
   const prefs = await getPrefs();
   const repo = msg.repo || {};
   const key = String(repo.full_name || msg.full_name || '').toLowerCase();
@@ -547,7 +492,7 @@ async function prefFeedback(msg) {
 
   switch (msg.action) {
     case 'like':
-      if (!key) break;
+      if (!key || prefs.likedRepos[key]) break;
       prefs.likedRepos[key] = Date.now();
       delete prefs.hiddenRepos[key];
       topics.forEach((t) => bump(prefs.topics, t, 1));
@@ -555,18 +500,20 @@ async function prefFeedback(msg) {
       bump(prefs.owners, ownerOf(key), 0.75);
       break;
     case 'unlike':
+      if (!prefs.likedRepos[key]) break;
       delete prefs.likedRepos[key];
       topics.forEach((t) => bump(prefs.topics, t, -1));
       bump(prefs.languages, repo.language, -0.5);
       bump(prefs.owners, ownerOf(key), -0.75);
       break;
     case 'dislike':
-      if (!key) break;
+      if (!key || prefs.hiddenRepos[key]) break;
       prefs.hiddenRepos[key] = Date.now();
       delete prefs.likedRepos[key];
       topics.forEach((t) => bump(prefs.topics, t, -0.5));
       break;
     case 'undo_hide':
+      if (!prefs.hiddenRepos[key]) break;
       delete prefs.hiddenRepos[key];
       topics.forEach((t) => bump(prefs.topics, t, 0.5));
       break;
@@ -576,7 +523,7 @@ async function prefFeedback(msg) {
       bump(prefs.owners, ownerOf(key), 1);
       break;
     case 'more_topic':
-      bump(prefs.topics, String(msg.topic || '').toLowerCase(), 2);
+      if (!isGenericTopic(String(msg.topic))) bump(prefs.topics, String(msg.topic || '').toLowerCase(), 2);
       break;
     case 'more_language':
       bump(prefs.languages, msg.language, 1.5);
@@ -597,6 +544,8 @@ async function prefFeedback(msg) {
   }
 
   await chrome.storage.local.set({ prefs });
+  const rewards={like:1,unlike:-1,dislike:-1,undo_hide:1,click:0.35,bookmark:1};
+  if (key && rewards[msg.action] && (await getSettings()).personalize) await observeArms([repo],rewards[msg.action]);
   return { ok: true };
 }
 
@@ -630,6 +579,7 @@ async function toggleBookmark(repo) {
       html_url: repo.html_url || `https://github.com/${repo.full_name}`,
       description: repo.description || '',
       language: repo.language || '',
+      topics: repo.topics || [],
       stargazers_count: repo.stargazers_count || 0,
       addedAt: Date.now()
     });
@@ -653,6 +603,7 @@ async function addVisit(meta) {
     html_url: meta.html_url,
     description: meta.description || '',
     language: meta.language || '',
+    topics: meta.topics || [],
     stargazers_count: meta.stargazers_count || 0,
     visitedAt: Date.now()
   });
@@ -665,7 +616,7 @@ async function addVisit(meta) {
 // unauthenticated requests — hover previews are a nice-to-have.
 async function getRepoMeta({ owner, repo }) {
   const id = `${owner}/${repo}`.toLowerCase();
-  const key = `meta:${id}`;
+  const key = `meta2:${id}`;
   let meta = await cacheGet(key);
   if (!meta) {
     const settings = await getSettings();
@@ -697,19 +648,19 @@ async function searchRepos(q) {
   );
   return {
     ok: true,
-    items: (data.items || []).map(slimSearchItem),
+    items: (data.items || []).filter(r => !r.private && r.visibility !== 'internal').map(slimSearchItem),
     total: data.total_count || 0
   };
 }
 
-async function getRepoIntel({ owner, repo, refresh }) {
+async function getRepoIntel({ owner, repo, refresh, mode, cachedOnly }) {
   const settings = await getSettings();
-  const prefs = await getPrefs();
   const id = `${owner}/${repo}`.toLowerCase();
-  const metaKey = `meta:${id}`;
-  const simKey = `simpool:${id}`;
+  const metaKey = `meta2:${id}`;
+  const simKey = `pool4:${id}`;
 
   let meta = refresh ? null : await cacheGet(metaKey);
+  if (!meta && cachedOnly) return { ok: false, error: 'cache_miss' };
   if (!meta) {
     meta = slimRepo(
       await ghFetch(
@@ -720,23 +671,29 @@ async function getRepoIntel({ owner, repo, refresh }) {
     await cacheSet(metaKey, meta);
   }
 
-  let pool = refresh ? null : await cacheGet(simKey);
-  let similarError = null;
-  let resetAt = null;
-  if (!pool) {
-    try {
-      pool = await findSimilarCandidates(meta, settings.token, prefs);
-      await cacheSet(simKey, pool);
-    } catch (e) {
-      pool = [];
-      similarError = (e && e.code) || 'unknown';
-      resetAt = (e && e.resetAt) || null;
+  let pool = null;
+  if (settings.showSimilar) {
+    pool = refresh ? null : await cacheGet(simKey);
+    if (!pool && cachedOnly) return { ok: false, error: 'cache_miss' };
+    if (!pool) {
+      pool = await findSimilarCandidates(meta, settings.token);
+      if (!pool.partial || pool.items.length) {
+        await cacheSet(simKey, pool, pool.partial ? 5 * 60 * 1000 : CACHE_TTL_MS);
+      }
     }
   }
-
-  // Re-ranked on every call with the current preference profile — likes,
-  // hides and "more of…" apply instantly, with zero extra API calls.
-  const similar = rankSimilar(meta, pool, prefs, settings.personalize);
+  const {researchData={}}=await chrome.storage.local.get('researchData');
+  const context={evidence:researchData.evidence,history:researchData.history,
+    arms:settings.personalize ? researchData.arms || {} : null};
+  const similar = pool ? rankSimilar(meta, pool.items, await getPrefs(), settings.personalize, mode, Date.now(), context) : [];
+  for (const item of similar) {
+    const history=context.history?.[item.full_name.toLowerCase()];
+    if (history?.length>1) item.starHistory=history.slice(-12).map(h=>h.stars);
+  }
+  const similarError = pool?.items.length ? null : pool?.partial || null;
+  const partial = pool?.items.length ? pool.partial : null;
+  const resetAt = pool?.resetAt || null;
+  if (cachedOnly) return { ok: true, similar, similarError, partial, resetAt };
 
   const { bookmarks = [] } = await chrome.storage.local.get('bookmarks');
   const bookmarked = bookmarks.some(
@@ -746,6 +703,8 @@ async function getRepoIntel({ owner, repo, refresh }) {
   const { notes = {} } = await chrome.storage.local.get('notes');
 
   await addVisit(meta);
+  if (settings.personalize && (!researchData.history?.[id] || refresh ||
+      Date.now()-researchData.history[id].at(-1).at>CACHE_TTL_MS)) await updateResearch(data=>snapshot(data,meta));
 
   const { rateInfo = {} } = await chrome.storage.session.get('rateInfo');
 
@@ -754,6 +713,7 @@ async function getRepoIntel({ owner, repo, refresh }) {
     meta,
     similar,
     similarError,
+    partial,
     resetAt,
     bookmarked,
     note: notes[id] ? notes[id].text : '',
@@ -777,8 +737,22 @@ async function testToken(token) {
   };
 }
 
-async function handleMessage(msg) {
+async function handleMessage(msg,sender) {
   switch (msg && msg.type) {
+    case 'OPEN_RESEARCH':
+      await openResearch(msg,sender);
+      return {ok:true};
+    case 'ANALYZE':
+      return {ok:true,report:await analyzeRepo(msg)};
+    case 'RESEARCH_EDIT':
+      await editResearch(msg);
+      return {ok:true};
+    case 'CHECK_WATCH':
+      await checkWatch(msg.id);
+      return {ok:true};
+    case 'EXPOSURE':
+      if ((await getSettings()).personalize) await observeArms(msg.items);
+      return {ok:true};
     case 'GET_REPO_INTEL':
       return getRepoIntel(msg);
     case 'GET_REPO_META':
@@ -796,6 +770,7 @@ async function handleMessage(msg) {
       return { ok: true, prefs };
     }
     case 'RESET_PREFS':
+      await updateResearch(data=>{delete data.arms;});
       await chrome.storage.local.set({
         prefs: { topics: {}, languages: {}, owners: {}, likedRepos: {}, hiddenRepos: {} }
       });
@@ -827,7 +802,7 @@ async function handleMessage(msg) {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     try {
-      sendResponse(await handleMessage(msg));
+      sendResponse(await handleMessage(msg,sender));
     } catch (e) {
       sendResponse({
         ok: false,

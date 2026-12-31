@@ -1,10 +1,12 @@
 {
   "manifest_version": 3,
   "name": "OctoLens — Similar Repos for GitHub",
-  "version": "1.2.2",
-  "description": "Shows similar repositories, quick stats, clone shortcuts, hovercards and bookmarks on every GitHub repository page.",
-  "minimum_chrome_version": "105",
-  "permissions": ["storage"],
+  "version": "2.0.0",
+  "description": "Discover, analyze and compare GitHub repositories. Save private notes, watch changes and explore dependencies in the sidebar.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "sidePanel", "alarms"],
+  "optional_host_permissions": ["http://127.0.0.1/*"],
+  "side_panel": { "default_path": "src/research/index.html" },
   "host_permissions": ["https://api.github.com/*"],
   "commands": {
     "toggle-strip": {
@@ -18,11 +20,15 @@
   "content_scripts": [
     {
       "matches": ["https://github.com/*"],
-      "js": ["src/content/content.js"],
+      "js": ["src/content/workspace.js", "src/content/content.js"],
       "css": ["src/content/content.css"],
       "run_at": "document_idle"
     }
   ],
+  "web_accessible_resources": [{
+    "resources": ["icons/mark.svg"],
+    "matches": ["https://github.com/*"]
+  }],
   "action": {
     "default_popup": "src/popup/popup.html",
     "default_title": "OctoLens",

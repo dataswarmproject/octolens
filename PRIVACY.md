@@ -1,6 +1,7 @@
 # OctoLens Privacy Policy
 
-**Effective date:** August 12, 2026
+**Effective date** December 31, 2026
+
 **Applies to:** OctoLens — Similar Repos for GitHub
 
 OctoLens is a local-first browser extension maintained by
@@ -46,7 +47,7 @@ OctoLens stores the following in `chrome.storage.local`:
 - An optional GitHub personal access token, if you choose to provide one
 
 Backups created with **Export data** include bookmarks, history, notes,
-preferences, and feature settings. Backups never include the GitHub token or API
+preferences, collections, annotations, sessions, watch targets, comparison weights and feature settings. Backups never include the GitHub token or API
 cache. Exported files are saved only where you choose on your device.
 
 ### Data sent to GitHub
@@ -64,18 +65,37 @@ token to DataSwarm Project or any other service.
 GitHub processes these requests under its own
 [Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
+### Research and optional local AI
+
+Research fetches public metadata, contributor and commit records, file paths,
+README text, selected manifests, releases and issue samples from GitHub.
+Derived scores, short README excerpts, file indexes, observed counts and
+recommendation feedback remain in browser storage. Enabling a watch permits
+periodic requests to GitHub for that public repository while the browser runs.
+Removing a watch stops future scheduled checks for that entry.
+
+Annotations, file paths, quotes, collections and saved sessions are included
+in version 2 backups. Library exports may contain private notes. Review files
+before sharing them.
+
+Connecting to Ollama requests optional loopback access. OctoLens contacts
+http://127.0.0.1:11434 for model lists, chat and embeddings. It sends questions
+and selected public project evidence, including short README excerpts, or
+search terms and public project metadata to this local service. OctoLens
+does not attach notes, quotes, tokens or cookies. Use a trusted offline
+server and avoid entering secrets. This service has its own settings and
+logging. Disconnect revokes loopback access.
+
 ## Sharing and sale
 
 OctoLens does not sell, rent, trade, or share user data with DataSwarm Project,
-advertisers, data brokers, or other third parties. Data is transferred only to
-GitHub as necessary to provide the extension's single purpose and user-requested
-features, or when you deliberately open an external repository or editor link.
+advertisers, data brokers, or other third parties. The extension contacts GitHub, an optional local service and links you deliberately open.
 
 ## Retention and deletion
 
 Local data remains in the browser profile until you clear it, remove it through
 OctoLens controls, clear the extension's storage, or uninstall the extension.
-API cache entries expire after 12 hours and may also be cleared manually.
+Reports may be shown as snapshots beyond the freshness period. Clearing the API cache removes cached reports. Derived graph evidence, observations and saved research remain separate.
 
 You can:
 
@@ -88,10 +108,10 @@ You can:
 
 ## Security
 
-Network requests use HTTPS. OctoLens requests only the Chrome `storage`
-permission, access to `https://api.github.com/*`, and a content script on
-`https://github.com/*` for its visible GitHub integration. The published package
-contains no remotely hosted executable code.
+GitHub requests use HTTPS. The extension requests storage, sidePanel and
+alarms permissions, access to https://api.github.com/* and a content script on
+https://github.com/*. Optional loopback access supports local inference
+over HTTP. The extension bundles all executable code.
 
 The optional token is stored by Chrome in the local extension storage area. It
 is not included in exports. Device and browser-profile security still matter;

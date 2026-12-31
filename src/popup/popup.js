@@ -6,6 +6,7 @@ const TABS = ['search', 'bookmarks', 'recent', 'notes', 'settings'];
 const TOGGLE_IDS = ['showSimilar', 'showStats', 'showClone', 'showOpenIn', 'showHovercards', 'personalize'];
 
 let searchTimer = null;
+let searchRevision = 0;
 
 // ---------------------------------------------------------------- helpers
 
@@ -40,7 +41,10 @@ function repoListItem(item, { removable, onRemove } = {}) {
 
   const name = document.createElement('span');
   name.className = 'repo-name';
-  name.textContent = item.full_name;
+  const owner = document.createElement('span');
+  owner.className = 'ol-owner';
+  owner.textContent = item.full_name.split('/')[0] + '/';
+  name.append(owner, item.full_name.split('/')[1]);
   link.append(name);
 
   if (item.description) {
@@ -50,13 +54,23 @@ function repoListItem(item, { removable, onRemove } = {}) {
     link.append(desc);
   }
 
+  if (item.language) {
+    const language = document.createElement('span');
+    language.className = 'repo-language';
+    language.textContent = item.language;
+    link.append(language);
+  }
   const side = document.createElement('span');
   side.className = 'repo-side';
   const stars = document.createElement('span');
   stars.textContent = `★ ${formatCount(item.stargazers_count || 0)}`;
   side.append(stars);
 
-  li.append(link, side);
+  const initial = document.createElement('span');
+  initial.className = 'initial';
+  initial.setAttribute('aria-hidden', 'true');
+  initial.textContent = item.full_name[0].toUpperCase();
+  li.append(initial, link, side);
 
   if (removable) {
     const rm = document.createElement('button');
@@ -72,19 +86,39 @@ function repoListItem(item, { removable, onRemove } = {}) {
 
 // ---------------------------------------------------------------- tabs
 
-async function activateTab(tab) {
-  for (const t of TABS) {
-    document.querySelector(`.tab[data-tab="${t}"]`).classList.toggle('active', t === tab);
-    $(`tab-${t}`).classList.toggle('active', t === tab);
+function filterLibrary(input) {
+  const page = input.closest('.tab-page');
+  const words = input.value.toLowerCase().trim().split(/\s+/);
+  const rows = page.querySelectorAll('li');
+  let count = 0;
+  for (const row of rows) {
+    const text = row.querySelector('a').textContent.toLowerCase();
+    row.hidden = !words.every(w => text.includes(w));
+    if (!row.hidden) count++;
   }
+  page.querySelector('.filter-status').textContent = rows.length && input.value.trim()
+    ? (count ? count + ' of ' + rows.length : 'No matches. Try a different filter.') : '';
+}
+
+async function activateTab(tab, focusInput = false) {
+  for (const t of TABS) {
+    const button = document.querySelector('[data-tab="' + t + '"]');
+    button.classList.toggle('active', t === tab);
+    button.setAttribute('aria-selected', String(t === tab));
+    button.tabIndex = t === tab ? 0 : -1;
+    $('tab-' + t).classList.toggle('active', t === tab);
+  }
+  document.querySelector('main').scrollTop = 0;
+  if (focusInput && tab === 'search') $('search-input').focus();
   await chrome.storage.local.set({ lastTab: tab });
-  if (tab === 'search') $('search-input').focus();
 }
 
 // ---------------------------------------------------------------- search
 
 async function runSearch() {
+  const revision = ++searchRevision;
   const q = $('search-input').value.trim();
+  $('start').hidden = !!q;
   const list = $('search-list');
   const status = $('search-status');
   if (!q) {
@@ -92,8 +126,10 @@ async function runSearch() {
     status.textContent = '';
     return;
   }
+  list.replaceChildren();
   status.textContent = 'Searching…';
   const resp = await send({ type: 'SEARCH_REPOS', q });
+  if (revision !== searchRevision || q !== $('search-input').value.trim()) return;
   if (!resp || !resp.ok) {
     status.textContent =
       resp && resp.error === 'rate_limit'
@@ -125,6 +161,7 @@ async function renderBookmarks() {
       })
     )
   );
+  filterLibrary($('tab-bookmarks').querySelector('input'));
 }
 
 async function renderRecent() {
@@ -133,6 +170,10 @@ async function renderRecent() {
   $('recent-empty').style.display = recent.length ? 'none' : 'block';
   $('clear-recent').style.display = recent.length ? 'inline-block' : 'none';
   list.replaceChildren(...recent.map((item) => repoListItem(item)));
+  $('resume').hidden = recent.length === 0;
+  $('welcome').hidden = recent.length > 0;
+  $('resume-list').replaceChildren(...recent.slice(0, 3).map(item => repoListItem(item)));
+  filterLibrary($('tab-recent').querySelector('input'));
 }
 
 async function renderNotes() {
@@ -171,6 +212,7 @@ async function renderNotes() {
     li.append(link, rm);
     return li;
   }));
+  filterLibrary($('tab-notes').querySelector('input'));
 }
 
 async function renderPrefChips() {
@@ -269,7 +311,8 @@ async function renderRate() {
     const { remaining, limit } = resp.rate.core;
     el.textContent = `API ${remaining}/${limit}`;
   } else {
-    el.textContent = '';
+    el.textContent = 'On this device';
+    el.title = 'Preferences and notes are stored locally';
   }
 }
 
@@ -303,8 +346,8 @@ async function exportLocalData() {
 
 async function importLocalData(file) {
   if (!file) return;
-  if (file.size > 1_000_000) {
-    setDataStatus('Backup is too large. OctoLens accepts files up to 1 MB.', 'err');
+  if (file.size > 4_000_000) {
+    setDataStatus('Backup is too large. OctoLens accepts files up to 4 MB.', 'err');
     return;
   }
 
@@ -317,7 +360,7 @@ async function importLocalData(file) {
   }
 
   const confirmed = window.confirm(
-    'Import this OctoLens backup? It will replace local bookmarks, history, notes, interests and feature settings. Your GitHub token will stay unchanged.'
+    'Import this OctoLens backup? It will replace local bookmarks, history, notes, interests and feature settings. Version 2 backups also replace research data and resume public repository watch checks. Your GitHub token will stay unchanged.'
   );
   if (!confirmed) {
     setDataStatus('Import cancelled.');
@@ -359,11 +402,42 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   for (const btn of document.querySelectorAll('.tab')) {
-    btn.addEventListener('click', () => activateTab(btn.dataset.tab));
+    const tab = btn.dataset.tab;
+    btn.id = 'trigger-' + tab;
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-controls', 'tab-' + tab);
+    const page = $('tab-' + tab);
+    page.setAttribute('role', 'tabpanel');
+    page.setAttribute('aria-labelledby', btn.id);
+    btn.addEventListener('click', () => activateTab(tab, true));
+    btn.addEventListener('keydown', e => {
+      const index = TABS.indexOf(tab);
+      const next = {
+        ArrowRight: (index + 1) % TABS.length, ArrowLeft: (index + TABS.length - 1) % TABS.length,
+        Home: 0, End: TABS.length - 1
+      }[e.key];
+      if (!Number.isInteger(next)) return;
+      e.preventDefault();
+      activateTab(TABS[next]);
+      $('trigger-' + TABS[next]).focus();
+    });
+  }
+  for (const input of document.querySelectorAll('.local-filter')) {
+    input.addEventListener('input', () => filterLibrary(input));
+  }
+  for (const button of document.querySelectorAll('[data-query]')) {
+    button.addEventListener('click', () => {
+      clearTimeout(searchTimer);
+      $('search-input').value = button.dataset.query;
+      $('search-input').focus();
+      runSearch();
+    });
   }
 
   $('search-input').addEventListener('input', () => {
     clearTimeout(searchTimer);
+    ++searchRevision;
+    if (!$('search-input').value.trim()) return runSearch();
     searchTimer = setTimeout(runSearch, 400);
   });
   $('search-input').addEventListener('keydown', (e) => {
@@ -419,5 +493,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   ]);
 
   const { lastTab = 'search' } = await chrome.storage.local.get('lastTab');
-  await activateTab(TABS.includes(lastTab) ? lastTab : 'search');
+  await activateTab(TABS.includes(lastTab) ? lastTab : 'search', true);
 });

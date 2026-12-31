@@ -2,6 +2,14 @@
 
 All notable user-facing changes to OctoLens are documented here.
 
+## [2.0.0] - 2026-12-31
+
+- Restyled the GitHub strip and popup and replaced the logo with a monochrome lens.
+- Added 11 ranking modes, adaptive exploration, graph signals and match details.
+- Added a research sidebar, keyboard commands, sampled health analysis, file search and weighted comparisons.
+- Added collections, annotations, sessions, watch checks, graph exploration and report downloads.
+- Added optional local Ollama chat and embedding search. Updated backups to v2 while retaining v1 import.
+
 ## [1.2.2] - 2026-08-12
 
 ### Added

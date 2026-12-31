@@ -1,257 +1,118 @@
-<p align="center">
-  <img src="assets/banner-v2.png" alt="OctoLens — see beyond the repository with private GitHub discovery" width="100%">
-</p>
+# OctoLens 2.0
 
-<p align="center">
-  <a href="https://github.com/dataswarmproject/octolens/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/dataswarmproject/octolens?display_name=tag&sort=semver&style=flat-square&color=4493f8"></a>
-  <a href="LICENSE"><img alt="AGPL-3.0 license" src="https://img.shields.io/badge/license-AGPL--3.0-4493f8?style=flat-square"></a>
-  <img alt="Chrome Manifest V3" src="https://img.shields.io/badge/Chrome-Manifest%20V3-3fb950?style=flat-square">
-  <img alt="Local-first architecture" src="https://img.shields.io/badge/architecture-local--first-79c0ff?style=flat-square">
-  <img alt="37 offline tests passing" src="https://img.shields.io/badge/tests-37%20offline%20passing-3fb950?style=flat-square">
-</p>
+Find alternatives to a GitHub project, check how it’s maintained, and compare your shortlist without leaving the repository page.
 
-<h3 align="center">See beyond the repository.</h3>
+**[Download OctoLens 2.0 for Edge and Chrome](https://github.com/dataswarmproject/octolens/releases/download/v2.0.0/octolens-2.0.0-chrome.zip)** · [Installation](#installation) · [Release notes](https://github.com/dataswarmproject/octolens/releases/tag/v2.0.0) · [Privacy](PRIVACY.md)
 
-<p align="center">
-  OctoLens is a private discovery layer for GitHub: find relevant alternatives,<br>
-  preview repositories in place, and shape recommendations around what matters to you.
-</p>
+![OctoLens on the Zustand GitHub page, showing three related repositories, their match scores, language filters and clone shortcuts](assets/screenshots/discovery.png)
 
-<p align="center"><strong>Explore wider. Decide faster. Keep your signal yours.</strong></p>
+## Start with a repository
 
-<p align="center">
-  <a href="#installation">Install</a> ·
-  <a href="#product-tour">Product tour</a> ·
-  <a href="#how-recommendations-work">How it works</a> ·
-  <a href="PRIVACY.md">Privacy</a> ·
-  <a href="#development">Build with us</a>
-</p>
+Open a public repository such as [Zustand](https://github.com/pmndrs/zustand). The **Similar repositories** strip uses GitHub’s theme and sits above the file list. Expand **Match details** to see why a result appeared. Filter by language, hide irrelevant suggestions, or use **Compare** for a quick side-by-side view.
 
----
+Choose a ranking mode based on the question you’re asking.
 
-## Why OctoLens
+| Goal | Modes |
+| --- | --- |
+| Find a substitute or integration | Best match, Alternatives, Complementary |
+| Check activity and growth | Active, Rising |
+| Discover less familiar projects | Explore, Hidden gems |
+| Evaluate adoption and deployment | Production candidates, Lightweight, Self-hosted |
+| Find examples and tutorials | Learning |
 
-GitHub is excellent at showing you what is inside a repository. It is much less helpful when you need to understand the repository's neighborhood: credible alternatives, adjacent tools, and projects that better match your preferences.
+Modes reorder the current GitHub search results. **Rising** uses observed star growth when available and can use age-adjusted popularity as a proxy. **Production candidates** uses maintenance, licensing and available health data. Always check the license and suitability for your own use.
 
-OctoLens adds that missing layer directly to repository pages—without introducing an account, a hosted profile, or a tracking backend.
+## Research a project
 
-| Discover | Evaluate | Remember |
-|---|---|---|
-| Find related repositories by topic, language, and repository context. | Compare activity, license, size, popularity, and maintenance signals without leaving the page. | Save repositories, attach private notes, and teach the ranking what you want to see more—or less—of. |
+Click **Research → Analyze**. The sidebar collects public evidence on demand. Choose **Open in tab** for a wider view. If the browser can’t open a sidebar, OctoLens opens a tab.
 
-## Product tour
+| Overview | Files | Graph |
+| --- | --- | --- |
+| ![Dark overview of Zustand with six health signals and a 12-week commit chart](assets/screenshots/health.png) | ![Files view filtered to workflows, manifests and documentation in Zustand](assets/screenshots/tree.png) | ![Knowledge graph showing Zustand and related projects with shared topics, dependencies and contributors](assets/screenshots/graph.png) |
+| Review activity, contributor concentration, issue closure and release cadence. | Search paths, jump to README headings, inspect dependencies and compare branches or tags on GitHub. | Select a project to see which packages, contributors and topics connect it to the others. |
 
-### A native-feeling discovery strip
+The file browser also detects Docker files, platform mentions and common install commands. Review copied commands before running them. Platform mentions are clues and repository size is only a rough download estimate.
 
-OctoLens sits below the repository navigation and follows GitHub's light or dark theme. Recommendations explain their relevance through shared topic tags.
+## Compare up to six projects
 
-<p align="center">
-  <img src="assets/screenshot-strip.png" alt="OctoLens showing similar repositories below the GitHub repository navigation" width="100%">
-</p>
+1. Open **Compare** in Research. Add repositories by owner/name or remove suggestions you don’t need.
+2. Select **Analyze** for each project. Only criteria with evidence for every project and a positive weight contribute to the ranking.
+3. Open **Adjust weights**. For example, increase the weight of release cadence if you depend on frequent releases. **Sensitivity** checks whether changing one weight at a time by ±25% would change the leader or produce a tie.
+4. Save the session to resume it from **Library**, or export the comparison as Markdown, CSV or JSON. Use **Print** for a printable report.
 
-### Context without tab overload
+![Weighted comparison of Zustand and Jotai with seven criteria, evidence coverage, sensitivity analysis and export controls](assets/screenshots/scores.png)
 
-| Preview any repository link | Search and manage your private library |
-|:---:|:---:|
-| <img src="assets/screenshot-hovercard.png" alt="OctoLens repository hovercard" width="480"> | <img src="assets/screenshot-popup.png" alt="OctoLens extension popup" width="320"> |
+*The screenshots show public repository data captured on December 31, 2026. Scores change with new evidence and your chosen weights.*
+
+## Keep your research together
+
+- **Library** searches bookmarks, recent projects, packages, private notes and annotations. Open **Organize** to create collections. Language, topic and Docker groups update automatically. Possible duplicates are flagged for review.
+- **Annotations** attach a private note to a file or README. Select text on GitHub, press **Alt+Shift+K**, then choose **Annotate selection**. OctoLens saves the link and up to 400 characters. Highlighting depends on an exact text match.
+- **Watchlist** tracks pushes, star changes, open issue and pull request counts, and archival status for up to 20 projects. The first check establishes a baseline. An hourly alarm checks one due project while the browser is running. Use **Check** for a manual refresh.
+- **Ask** searches the library locally or sends a query to GitHub when you choose **Search GitHub**. Optional local models can summarize the selected reports, discuss architecture and integration, or rank up to 80 library projects by embedding similarity.
+
+<details>
+<summary><strong>Toolbar popup and keyboard shortcuts</strong></summary>
+
+<p><img src="assets/screenshots/popup.png" width="422" alt="OctoLens toolbar popup with search, saved repositories, recent visits, notes and settings"></p>
+
+| Shortcut | Action |
+| --- | --- |
+| **Alt+Shift+K** | Search OctoLens commands on repository and file pages |
+| **Alt+Shift+O** | Collapse or expand the recommendation strip |
+
+The popup also provides GitHub search, recent visits, private notes, saved repositories and backup controls. Use the repository strip to copy clone commands or open a project in an editor.
+
+</details>
 
 ## Installation
 
-OctoLens has no build step and no runtime dependencies.
+1. [Download the extension ZIP](https://github.com/dataswarmproject/octolens/releases/download/v2.0.0/octolens-2.0.0-chrome.zip) and extract it to a folder you’ll keep. The file named **octolens-2.0.0-chrome.zip** works in both Edge and Chrome.
+2. In a current version of Edge or Chrome, open **edge://extensions** or **chrome://extensions**. The manifest requires Chromium 116 or newer.
+3. Enable **Developer mode**, choose **Load unpacked** and select the extracted folder containing **manifest.json**.
+4. Refresh open GitHub tabs. Visit a public repository and select **Research**.
 
-### From a release
+**Upgrading an unpacked copy** — Export a backup from the popup’s **Settings**. Replace the package files in the same folder and click **Reload** on the OctoLens extension card. Refresh GitHub tabs. Version 2 imports version 1 backups and adds collections, annotations, watch targets, saved sessions and comparison weights to new backups.
 
-1. Download and extract the archive from the [latest release](https://github.com/dataswarmproject/octolens/releases/latest).
-2. Open your browser's extensions page:
-   - Chrome: `chrome://extensions`
-   - Edge: `edge://extensions`
-   - Brave: `brave://extensions`
-3. Enable **Developer mode**.
-4. Select **Load unpacked** and choose the extracted folder containing `manifest.json`.
+## Privacy and optional AI
 
-### From source
+OctoLens stores your library, preferences, reports and optional GitHub token in the local browser profile. Public repository requests and GitHub searches go directly to GitHub. There is no OctoLens account or analytics service. Backups exclude the GitHub token and API cache. Exported files may contain private notes and quotes. See the [privacy policy](PRIVACY.md).
 
-```bash
-git clone https://github.com/dataswarmproject/octolens.git
-cd octolens
-```
+**Optional Ollama setup** — Run a trusted local Ollama server at `http://127.0.0.1:11434` with an installed offline model. In **Ask**, choose **Connect to Ollama** and grant loopback access. Select a chat model for questions or an embedding model for library search. Use **Disconnect** to revoke access.
 
-Load the cloned folder with the same browser steps above.
+The extension sends your question and public project evidence or search terms and public metadata to that local server. It skips models marked remote or named with “cloud”. Check the server’s own logging and network configuration. OctoLens doesn’t install models. Review generated advice against the project source.
 
-### Your first minute
+## How the scores work
 
-1. Open a public GitHub repository such as [pmndrs/zustand](https://github.com/pmndrs/zustand).
-2. Review the similar-repository cards below the repo navigation.
-3. Like a useful result, hide a poor match, or choose **More of…** to shape the ranking.
-4. Open the OctoLens toolbar popup to search, review saved repos, manage notes, or change settings.
+**Recommendation points** combine GitHub search positions, shared topics, words, sparse semantic similarity, activity and user feedback. The ranking can also use shared contributors and dependencies from analyzed projects. Explore balances known preferences with less frequently shown topics. Near duplicates lose points.
 
-> If the GitHub tab was already open when you installed or reloaded OctoLens, refresh it once so the content script can attach.
+**Health** uses available evidence from maintenance, contributor diversity, issue closure, stable release cadence, documentation coverage and commit momentum. It needs at least two signals, except that archived projects score zero. **Comparison** can also include footprint. A dash means the evidence is missing. Inactivity risk and release-note flags are heuristics.
 
-## What you can do
+<details>
+<summary><strong>Sampling, caching and request limits</strong></summary>
 
-| Capability | What it gives you |
-|---|---|
-| **Similar repositories** | Context-aware alternatives ranked by relevance before popularity, with generic topics filtered out. |
-| **Personalized ranking** | Explicit controls for like, hide, topic, language, and author preferences, plus lightweight signals from clicks and bookmarks. |
-| **Repository hovercards** | Description, stars, language, last push, and license when you hover a repository link that GitHub does not already decorate. |
-| **Quick repository intelligence** | Age, last push, license, size, open issues and pull requests, plus an archived warning. |
-| **Clone and editor shortcuts** | Copy HTTPS, SSH, or GitHub CLI clone commands; open in github.dev, vscode.dev, StackBlitz, or CodeSandbox. |
-| **Private workspace** | Local bookmarks, recently viewed repositories, and notes attached to any repository. |
-| **Search from anywhere** | Search public GitHub repositories from the toolbar popup without leaving the current tab. |
-| **Portable local data** | Export or import your library, notes, history, interests, and feature settings as a local JSON backup. Tokens and API caches are excluded. |
+An analysis uses up to 13 GitHub API requests and may stop early to conserve quota. A full report is fresh for 12 hours and a partial report for one hour. Older snapshots may remain visible until refreshed or evicted. Check the timestamp and any missing evidence.
 
-Every major feature can be enabled or disabled under **OctoLens → Settings**. Use `Alt+Shift+O` to collapse or expand the strip.
+| Evidence | Sample |
+| --- | --- |
+| Activity and concentration | Up to 100 commits and 50 contributors |
+| Release history | Up to 20 releases, with stable releases used for cadence |
+| Issue response | Up to 50 issue records before excluding pull requests, plus replies on up to three issues |
+| Files and packages | Up to 5,000 paths and two root dependency manifests |
+| Graph | Up to eight neighbors, with one point per shared topic, two per package and three per contributor |
 
-## The local-first promise
-
-OctoLens is designed so the useful profile it learns remains under your control.
-
-| Data | Where it lives | Leaves the browser? | Included in backup? |
-|---|---|:---:|:---:|
-| Bookmarks, notes, history, interests | `chrome.storage.local` | No | Yes |
-| Feature settings | `chrome.storage.local` | No | Yes |
-| Optional GitHub token | `chrome.storage.local` | Only to authenticate direct GitHub API requests | **No** |
-| Repository metadata and search cache | `chrome.storage.local` / session storage | Fetched from GitHub | **No** |
-
-- No OctoLens account, analytics pipeline, or application backend.
-- Repository queries go directly to `api.github.com`; repository avatars may load from GitHub's image CDN.
-- The optional token is used only in the `Authorization` header sent to GitHub.
-- Personalization weights are capped, inspectable, removable, and resettable.
-- Hovercards protect the remaining unauthenticated API budget when it becomes low.
-
-Read the complete [OctoLens Privacy Policy](PRIVACY.md).
-
-### Optional GitHub token
-
-Public GitHub API access works without a token, but a token provides a larger request allowance.
-
-1. Create a [fine-grained personal access token](https://github.com/settings/tokens) using the least privilege needed for public repository access.
-2. Open **OctoLens → Settings**.
-3. Paste the token and select **Save**.
-
-OctoLens validates the token with GitHub before saving it. Remove the value and save again to return to unauthenticated access.
-
-### Back up or move your data
-
-Open **OctoLens → Settings → Backup & restore**:
-
-- **Export data** downloads a readable, versioned JSON file.
-- **Import data** validates an OctoLens backup, asks for confirmation, and replaces bookmarks, history, notes, interests, and feature settings.
-- Your existing GitHub token remains unchanged during import.
-- Files over 1 MB, unknown schema versions, unsafe repository identifiers, and malformed data are rejected.
-
-## How recommendations work
-
-<p align="center">
-  <img src="assets/recommendation-flow.svg" alt="OctoLens recommendation flow: repository context becomes focused GitHub searches, a cached candidate pool, local ranking, and six recommendations that adapt to local feedback" width="100%">
-</p>
-
-The base relevance score favors shared topics, then language alignment, then star count on a logarithmic scale. Popularity can break ties between relevant peers, but it cannot overpower topical fit.
-
-The cached candidate pool remains unpersonalized. OctoLens applies your local preference profile at render time, so likes, hides, and **More of…** choices take effect without another API request.
+</details>
 
 ## Development
 
-### Requirements
+Run these commands from the repository root with a recent Node.js version and PowerShell.
 
-- A Chromium browser with Manifest V3 support
-- Node.js 18 or newer for the test harness
-- No package installation
-
-### Workflow
-
-1. Edit the source files.
-2. Open the browser's extensions page and select **Reload** on OctoLens.
-3. Refresh the GitHub tab you are testing.
-4. Run the offline suite before opening a pull request.
-
-| Command | Purpose |
-|---|---|
-| `node scripts/test-sw.mjs` | Run 37 deterministic service-worker checks with a mocked GitHub API. |
-| `node scripts/test-sw.mjs --live` | Run the offline suite plus real GitHub API round trips. |
-| `node --check src/background/service-worker.js` | Check service-worker syntax. |
-| `node --check src/content/content.js` | Check content-script syntax. |
-| `node --check src/popup/popup.js` | Check popup syntax. |
-
-The test harness executes the real service worker inside a Node VM with a mocked `chrome.*` surface. It covers query construction, ranking, caching, request coalescing, rate limits, error paths, personalization, notes, and privacy-safe data portability.
-
-### Manual quality check
-
-Before submitting a UI change, verify:
-
-- Classic and React-based GitHub repository layouts
-- GitHub light and dark themes
-- Soft navigation between repositories
-- Keyboard focus and the `Alt+Shift+O` shortcut
-- Popup empty, loading, success, and error states
-- No new console errors
-
-## Architecture
-
-```text
-manifest.json
-├── src/background/service-worker.js  GitHub API, cache, ranking, local data
-├── src/content/content.js             GitHub integration and interaction logic
-├── src/content/content.css            Theme-aware injected interface
-├── src/popup/popup.html               Search, library, notes, settings
-├── src/popup/popup.js                 Popup behavior and backup workflow
-├── src/popup/popup.css                Popup visual system
-├── scripts/test-sw.mjs                Dependency-free service-worker harness
-├── icons/                             Extension icons, 16–512 px
-└── assets/                            Logo, banner, and product screenshots
+```powershell
+node scripts/test-sw.mjs
+node scripts/test-sw.mjs --live
+./scripts/package-extension.ps1
 ```
 
-### Design decisions
+The offline suite exercises the service worker with simulated GitHub and browser APIs. Live mode also checks public GitHub data. The packaging script creates the extension ZIP in `dist/` from `manifest.json`, `src/` and `icons/`.
 
-- **Zero runtime dependencies:** the unpacked source is the extension.
-- **Ephemeral-safe worker:** durable state lives in browser storage, never in service-worker memory.
-- **Bounded storage:** cache, history, bookmarks, notes, and imported preference maps have explicit limits.
-- **Safe rendering:** external text is rendered through DOM text nodes rather than HTML injection.
-- **GitHub-native presentation:** injected UI uses GitHub's Primer variables and follows the active theme.
-- **Navigation resilient:** Turbo events, soft-navigation events, history changes, and a debounced observer keep the panel mounted without duplicate injection.
-
-## Contributing
-
-Issues and pull requests are welcome. The most useful contributions improve relevance, accessibility, browser compatibility, language coverage, or user control without weakening the local-first model.
-
-1. Fork the repository and create a focused branch.
-2. Keep the extension dependency-free unless a dependency has a compelling, documented reason.
-3. Add or update tests for behavior changes.
-4. Run the offline suite and relevant syntax checks.
-5. Describe the user impact, verification performed, and any trade-offs in the pull request.
-
-Good first contributions include new **Open in…** targets, language colors, topic extraction for repositories without tags, translations, and accessibility improvements.
-
-By contributing, you agree to license your work under this project's license and grant the maintainers the right to offer it under alternative commercial license terms. This preserves the project's dual-licensing option.
-
-## Brand system
-
-OctoLens should feel observant, useful, and quiet—not noisy or intrusive.
-
-| Element | Guidance |
-|---|---|
-| **Name** | Always write **OctoLens** with a capital O and L. |
-| **Product promise** | **See beyond the repository.** |
-| **Supporting line** | **Explore wider. Decide faster. Keep your signal yours.** |
-| **Voice** | Precise, curious, developer-first, and privacy-literate. Avoid hype and surveillance language. |
-| **Symbol** | The lens represents inspection; the spark represents discovery beyond the current frame. |
-| **Core palette** | Lens Blue `#4493F8`, Spark Blue `#79C0FF`, GitHub Dark `#0D1117`, Slate `#1C2431`. |
-
-Use [assets/logo.svg](assets/logo.svg) for scalable brand applications, [assets/banner.png](assets/banner.png) for repository and launch surfaces, and the generated PNG icons under `icons/` for browser-extension packaging.
-
-## Roadmap
-
-- [x] Local JSON backup and restore
-- [ ] Star-history sparkline on repository cards
-- [ ] Optional encrypted sync using a user-controlled destination
-- [ ] Firefox support
-- [ ] Chrome Web Store listing
-- [ ] Optional community layer, separated from the private local-first core
-
-## License
-
-**[AGPL-3.0](LICENSE)** © DataSwarm Project.
-
-You may use, study, modify, and share OctoLens under the terms of the AGPL. If you distribute a modified version—or run it as part of a network service—the corresponding source must remain available under the same license.
-
-For proprietary embedding without AGPL obligations, contact the maintainer about a separate commercial license.
+[Ranking](src/background/ranking.js) · [Research worker](src/background/research.js) · [Scoring model](src/research/model.js) · [Changelog](CHANGELOG.md) · [AGPL-3.0 license](LICENSE)
